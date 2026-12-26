@@ -1,7 +1,7 @@
 # TASKS.md · Outstanding tasks, statuses and blockers
 
 Status values: **TODO**, **IN PROGRESS**, **BLOCKED** (owner action required), **DONE**, **WONTFIX**.
-Only open work plus M1 closures are listed; completed history lives in `CHANGELOG.md`.
+Only open work plus the M1 and M2 closures are listed; completed history lives in `CHANGELOG.md`.
 
 ## 1. Blockers requiring owner intervention
 
