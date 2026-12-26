@@ -25,7 +25,6 @@ Verified:
 - Live Playwright run at 380×850 on the published URL: HTTP 200, `£415.00` overview, no horizontal overflow, system map shows both chains, synthetic River + Hill week imported to `12 reconciled`, zero page errors, exactly four same-origin requests.
 
 ## v0.1.2 · 2026-12-26 · M1 development harness
-## v0.1.2 · 2026-12-26 · M1 development harness
 
 Added — governance documentation, none of it published or served:
 - `AGENTS.md` — permanent agent instructions, approval gates, conventions, definition of done.
