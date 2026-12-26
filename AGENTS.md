@@ -1,0 +1,66 @@
+# AGENTS.md · Permanent agent instructions
+
+Read this file first, then `HANDOVER.md`, `TASKS.md`, `ROADMAP.md` and `README.md`. This file changes only by deliberate, owner-approved edit.
+
+## 1. Identity and locations
+
+- Local project folder: `d:\Personal Finance Dashboard` (report absolute paths).
+- Development baseline: `Personal-Finance-Pages-validated.zip`, SHA-256 `52EA30CAEB96E63917BC692181AC393FE4C7A8DD6C2B64D9700DBDDBEAA39001B`, extracted into the folder on 2026-12-26 and matching the workspace byte-for-byte (v0.1.1 in `CHANGELOG.md`). Never edit its validated content without recording the change.
+- Superseded: `Personal-Finance-Pages.zip` (v0.1.0). Both archives are local artefacts and are deliberately ignored by Git.
+- Package: `personal-finance-shell`. Node 22 (validated on v22.19.0). No build step and no runtime dependency; Playwright 1.56.1 is a dev dependency for tests only.
+- Published surface (**not yet published**): `docs/` only — `index.html`, `assets/app.js`, `assets/local.js`, `assets/site.css`, `.nojekyll`.
+
+## 2. Single source of truth
+
+| Question | File |
+| --- | --- |
+| How do I resume? What is the current state? | `HANDOVER.md` |
+| Milestones, dependencies, acceptance criteria | `ROADMAP.md` |
+| Open work, statuses, blockers, defects | `TASKS.md` |
+| Version history | `CHANGELOG.md` |
+| Components, data contracts, trust boundaries | `ARCHITECTURE.md` |
+
+Record each fact once and link to it; never keep two divergent status lists.
+
+## 3. Hard rules (never violate)
+
+1. No real financial data in Git or in `docs/`: no statements, exports, balances, account numbers, credentials, tokens, screenshots of real data, or fixtures derived from real data. Synthetic fixtures are generated in-browser by the app's own `sample()` generator inside `tests/test.cjs`.
+2. `Finance-migration.md` is a private worksheet. It stays out of Git (already excluded by the deny-by-default `.gitignore`) and out of `docs/`.
+3. `.gitignore` is deny-by-default (`*` followed by explicit `!` allowances). A new tracked file requires its own `!` line. Never replace it with a broad allow pattern, and never add a `docs/` wildcard: each published file is listed explicitly so nothing leaks by accident.
+4. Money is integer pennies everywhere. Weekly-only budget lines convert once by `52/12` and round to pennies. Never calculate in floating-point pounds.
+5. Every parse, categorisation rule and calculation is deterministic and offline. No LLM calls and no runtime network calls: the page CSP is `default-src 'none'`, and `tests/test.cjs` asserts exactly four same-origin requests.
+6. Never fabricate financial records, balances, debt values or reports. If a figure cannot be derived from approved input, leave it empty and report the gap.
+7. Preserve working components. The prototype is the foundation: extend incrementally, do not rewrite it.
+8. Owner-approval gates — stop and ask before: creating a GitHub account or repository; `git init`, commits, tags or pushes; enabling GitHub Pages or any other publication; creating cloud services, databases or billing; connecting banks, email, Google Sheets or the Executive Assistant; reading or writing owner workbooks; processing real statements.
+9. Local development, local test runs, scratch scripts outside the repo and documentation edits inside this folder are autonomous.
+10. Report blockers explicitly: what is needed, why it blocks, and the smallest unblocking action for the owner.
+
+## 4. Commands (run from the project folder)
+
+```powershell
+node --version            # expect v22.x
+npm ci                    # installs Playwright 1.56.1 (dev only)
+npx playwright install chromium
+npm test                  # regression suite
+npm start                 # http://127.0.0.1:4173/personal-finance/
+```
+
+- Expected suite output: `PASS · project path, isolation, generated fixtures, imports, review, budget, debt, persistence, reset, backup restore`.
+- `tests/serve.cjs` asserts the exact `docs/` file list and rejects symlinks. Never add a file to `docs/` without updating that list and the README publication gate.
+- Keep scratch and verification scripts outside the repo (for example `%TEMP%`), as done in M1.
+- `npm test` needs no network at runtime; only the one-off Chromium download does.
+
+## 5. Definition of done for a milestone
+
+1. Acceptance criteria in `ROADMAP.md` are met and evidenced with commands plus output.
+2. `npm test` passes with no reduction in coverage.
+3. No real data, secret or unapproved `docs/` file introduced.
+4. `TASKS.md`, `ROADMAP.md`, `CHANGELOG.md` and `HANDOVER.md` updated in the same change.
+5. Report covers: workspace location, files created/reviewed, test results, milestone status, blockers, recommended next action.
+
+## 6. Code conventions in this codebase
+
+- `docs/assets/*.js` are classic scripts: no modules, no bundler, no dependency. Compact single-purpose style, small pure helpers at the top of the file, `$()` for lookup, `check(ok, msg)` for validation failures.
+- Validation is all-or-nothing: `parse()` then `stage()` throw before anything touches `ledger`. Keep that boundary.
+- Row shape `{id, d, m, amount, cat}`; statement shape `{key, i, from, to, open, close, rows}`; snapshot version 2 in `localStorage` under `pf-demo-v2:<path>`.
+- Tests are one Playwright script using `assert` and fixtures generated by the app's download buttons. Extend it; do not replace it with a framework.

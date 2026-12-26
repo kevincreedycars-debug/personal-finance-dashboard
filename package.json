@@ -1,0 +1,1 @@
+{"name":"personal-finance-shell","private":true,"scripts":{"start":"node tests/serve.cjs","test":"node tests/test.cjs"},"devDependencies":{"playwright":"1.56.1"}}

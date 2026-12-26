@@ -1,0 +1,42 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Personal finance</title>
+
+<link rel="stylesheet" href="./assets/site.css"><body><header><b>◒　PERSONAL FINANCE</b><small>Local processing · Synthetic GBP only</small></header>
+<header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option></select></header>
+<details id=map><summary>View system map · built and planned</summary>
+<section>
+<article><h2>Public shell → local browser</h2>
+<div class=flow>
+<div><b>BUILT · STATIC FILES</b>Pages-ready HTML, CSS and JS<br>Public code only · publishing pending</div><span>↓ Browser runs demo generator</span><div><b>BUILT　01</b>River + Hill mock CSVs</div>
+<span>↓ Signed amounts or debit / credit</span>
+<div><b>BUILT　02</b>Check account, dates &amp; IDs</div>
+<span>↓ One complete week per bank</span>
+<div><b>BUILT　03</b>Balance checks &amp; transfer matching<br><small>Any error stops both files</small></div>
+<span>↓ Confirm both statements</span>
+<div><b>BUILT　04</b>Local browser ledger + category rules<br>JSON backup ↔ restore</div>
+<span>↓ Classified entries + budget</span>
+<div><b>BUILT　05</b>Cash + debt → wealth trend &amp; weekly explanation</div>
+</div><small>Saved on this browser origin. No outward connection.</small></article>
+<article><h2>Future · separate private service</h2>
+<div class=flow>
+<div class=stop><b>BLOCKED</b>Real statement formats<br><small>Awaiting approved redacted samples</small></div>
+<span>↓ Source columns</span>
+<div class=work><b>IN PROGRESS</b>Bank adapter design<br><small>Two mock layouts working</small></div>
+<span>↓ Normalised rows through checks 02–03</span>
+<div class=plan><b>PLANNED</b>Sign-in → owner check on every request</div><span>↓ Authorised entries only</span><div class=plan><b>PLANNED</b>Private ledger + server-side Sheets adapter</div>
+<span>↓ Reconciled totals + approved budget mapping</span>
+<div class=plan><b>PLANNED</b>Private dashboard with history</div>
+</div>
+<small>Later · business income enters through its own adapter. </small>
+<div class=flow><div class=stop><b>DISCONNECTED</b>External dashboard<br>Nothing shared</div></div></article>
+</section>
+</details><p>Demo only · Shared origin storage · No authentication. Never select real statements.</p><small id=saved role=status></small><div id=wealth></div><div id=overview></div>
+<article><h2>Import next week</h2>
+<p>Download both samples, then choose the two CSVs together. Each pair advances the demo by one week. Use synthetic statements only.</p>
+<div class=row><button id=sample>River CSV</button><button id=other>Hill CSV</button><input aria-label="Statement files" type=file multiple accept=".csv" id=files></div>
+<div id=status role=status></div><div id=preview></div>
+<small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
+<article><details><summary>Correct categories · applies to all past and future exact merchant matches</summary><div id=mapping></div></details></article>
+<article><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article><div id=history></div>
+<script src="./assets/local.js"></script><script src="./assets/app.js"></script></body></html>

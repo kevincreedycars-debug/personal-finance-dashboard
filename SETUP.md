@@ -1,0 +1,2 @@
+# Paste into VS Code Chat
+Open this extracted folder as the existing Personal Finance project. Read README.md, use Node 22, run npm ci, npx playwright install chromium, npm test and npm start. Check http://127.0.0.1:4173/personal-finance/ and its system map. Keep only the synthetic static shell in docs. Keep all real data and secrets outside the project. Report results and stop before Git initialisation, remote creation, push, Pages activation or external connections.
