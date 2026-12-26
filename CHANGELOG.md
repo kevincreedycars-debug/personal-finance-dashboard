@@ -3,6 +3,28 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.2.0 · 2026-12-26 · M2 GitHub repository and Pages publication
+
+Repository `https://github.com/kevincreedycars-debug/personal-finance-dashboard` (public, branch `main`, no licence), published at `https://kevincreedycars-debug.github.io/personal-finance-dashboard/`. No application code changed: `docs/` is published exactly as validated in v0.1.1.
+
+Added:
+- Local Git repository on `main`; initial commit `44d406b` with the 18 allowlisted files, reviewed file-by-file before the commit was created.
+- `.vscode/settings.json` setting `window.activeBorder` `#B76E92` and `window.inactiveBorder` `#7A4A62` (workspace-scoped border, following the border convention of the other VS Code workspaces; theme and completion alerts untouched). Not allowlisted, so never committed or published.
+
+Changed (documentation only):
+- `README.md` — publication gate marked cleared, publication record added.
+- `AGENTS.md` — published-surface line updated from "not yet published" to the live URL and repository (status line only; rules unchanged).
+- `ARCHITECTURE.md` — Git repository and GitHub Pages marked BUILT; §5.1 added with the recommended private backend for M3.
+- `ROADMAP.md`, `TASKS.md`, `HANDOVER.md` — M2 closed, M3 prepared, M2 rollback recorded.
+
+Verified:
+- Staged set was exactly the 18 allowlisted files; pattern scan found no email, token, key, credential or account number, and the only 8+ digit sequences are demo constants (`86400000`, validation bounds).
+- Remote tree contains exactly those 18 blobs; `Finance-migration.md`, both archives, `node_modules/`, `.vscode/` and CSVs are absent.
+- `npm test` on the committed tree: `PASS`.
+- Pages: build `built`, `https_enforced: true`. Signed-out probes — `/` 200, `assets/app.js` 200, `assets/local.js` 200, `assets/site.css` 200, `.nojekyll` 200; `README.md`, `tests/test.cjs`, `tests/serve.cjs`, `package.json`, `package-lock.json`, `SETUP.md`, `AGENTS.md`, `.gitignore`, `docs/index.html` all 404.
+- Live Playwright run at 380×850 on the published URL: HTTP 200, `£415.00` overview, no horizontal overflow, system map shows both chains, synthetic River + Hill week imported to `12 reconciled`, zero page errors, exactly four same-origin requests.
+
+## v0.1.2 · 2026-12-26 · M1 development harness
 ## v0.1.2 · 2026-12-26 · M1 development harness
 
 Added — governance documentation, none of it published or served:

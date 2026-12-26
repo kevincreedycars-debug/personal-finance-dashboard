@@ -5,8 +5,8 @@ Milestones are sequential and incremental; each is verifiable and leaves the das
 | ID | Milestone | Status | Depends on |
 | --- | --- | --- | --- |
 | M1 | Development harness and baseline validation | **DONE** (2026-12-26) | — |
-| M2 | GitHub repository and synthetic dashboard deployment | PLAN ONLY (owner approval blocked) | M1 |
-| M3 | Private database and authenticated backend | PLANNED | M2 |
+| M2 | GitHub repository and synthetic dashboard deployment | **DONE** (2026-12-26) | M1 |
+| M3 | Private database and authenticated backend | PREPARED (blocked on B-03) | M2 |
 | M4 | Bank statement import and reconciliation engine | PLANNED | M3 |
 | M5 | Transaction categorisation and budget engine | PLANNED | M4 |
 | M6 | Historical budget and net worth migration | PLANNED | M3, M5 |
@@ -29,10 +29,10 @@ Acceptance criteria (all met; evidence in `HANDOVER.md` §3):
 7. Documentation set exists and states milestones, dependencies and acceptance criteria for each milestone.
 8. No `git init`, remote, push, Pages activation or external connection performed.
 
-## M2 · GitHub repository and synthetic dashboard deployment
+## M2 · GitHub repository and synthetic dashboard deployment — DONE
 
 Objective: place the reviewed synthetic shell under version control and publish only `docs/` to GitHub Pages.
-Depends on: M1. Blocked on: owner approval of M2-P1 (details in `TASKS.md`).
+Depends on: M1. Closed 2026-12-26: repository `kevincreedycars-debug/personal-finance-dashboard` (public, `main`, no licence), commit `44d406b`, live at `https://kevincreedycars-debug.github.io/personal-finance-dashboard/`. Task records in `TASKS.md` §3, evidence in `HANDOVER.md` §3.
 
 Deliverables: local Git repository with a reviewed initial commit; approved remote; Pages configured from the approved branch with `/docs`; post-publish verification.
 
@@ -48,7 +48,7 @@ Acceptance criteria:
 ## M3 · Private database and authenticated backend
 
 Objective: move the working ledger to an owner-only private origin with server-side validation.
-Depends on: M2. Blocked on: owner selection of provider, runtime and database engine.
+Depends on: M2. Blocked on: owner selection of provider, runtime and database engine (B-03). Recommendation in `ARCHITECTURE.md` §5.1, prepared task list in `TASKS.md` §4.
 
 Acceptance criteria: separate protected origin for private UI and API; owner-allowlist sign-in with secure HttpOnly SameSite sessions; every read and write ownership-checked; cross-owner denial, CSRF protection and logout covered by tests; unique statement and row keys enforced in the database with integer pennies only; `ledger.push` replaced by a database transaction; secrets held in a secret manager; encrypted storage plus a tested restore; no raw rows in logs; the public demo shell stays separate and public-safe.
 

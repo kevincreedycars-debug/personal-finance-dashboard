@@ -24,8 +24,8 @@ Owner workstation                         Browser (single origin, loopback or Pa
 | Persistence + wealth engine | `docs/assets/local.js` | BUILT | `snapshot`, `save`, `restore`, `resetDemo`, `init`, `trend` |
 | Regression suite | `tests/test.cjs` | BUILT | End-to-end Playwright checks |
 | Static server + doc guard | `tests/serve.cjs` | BUILT | Serves `/personal-finance/`, asserts exact `docs/` file list, rejects symlinks |
-| Git repository | — | PLANNED (M2) | Version control; `git init` approval-gated |
-| GitHub Pages | — | PLANNED (M2) | Serves `docs/` only; publication approval-gated |
+| Git repository | `.git` (branch `main`) | BUILT (M2) | Version control; deny-by-default ignore; remote `kevincreedycars-debug/personal-finance-dashboard` (public) |
+| GitHub Pages | — | BUILT (M2) | Serves `docs/` only from `main` + `/docs`; HTTPS enforced; live at `https://kevincreedycars-debug.github.io/personal-finance-dashboard/` |
 | Private backend + database | — | PLANNED (M3) | Authenticated owner-only ledger |
 | Synthetic bank exporters | app `sample()` | BUILT | River (signed) and Hill (debit/credit) layouts, structure validation only |
 
@@ -77,7 +77,7 @@ Snapshot `version: 2` → `{version, batches, budget, rules, debts}` written to 
 
 ```
 GitHub repo (code and docs only, deny-by-default ignore)
-   └─ GitHub Pages  ->  /docs synthetic shell                 [public, no data]
+   └─ GitHub Pages  ->  /docs synthetic shell                 [public, no data, LIVE since 2026-12-26]
 Private backend (separate origin, authenticated)
    ├─ import service      -> deterministic bank adapters -> reconciliation
    ├─ rules engine        -> deterministic categorisation and budgets
@@ -95,9 +95,32 @@ Executive Assistant  <-- DISCONNECTED; approved public-safe text only
 
 ## 5. Open architecture decisions
 
-1. Backend language and hosting provider for the private service.
-2. Database engine and encryption-at-rest / key-management approach.
-3. Whether Google Sheets stays a system of record or becomes an export target only.
+1. Backend language and hosting provider for the private service — recommended in §5.1 (option A).
+2. Database engine and encryption-at-rest / key-management approach — recommended in §5.1 (managed Postgres).
+3. Whether Google Sheets stays a system of record or becomes an export target only — recommended: export target only; the private ledger becomes authoritative for transactions.
 4. Account ownership registry format covering personal, business and shared accounts.
-5. Session strategy and storage of the owner allowlist.
+5. Session strategy and storage of the owner allowlist — recommended in §5.1.
 6. History/audit presentation for revisions and manual resolutions.
+
+### 5.1 Recommended private backend for M3 (awaiting owner decision, B-03)
+
+**Recommendation — option A: one owner-only Node 22 service on a separate private origin, with managed Postgres.**
+
+| Concern | Choice | Why |
+| --- | --- | --- |
+| Hosting | Fly.io (or Render), single small machine, EU region, platform TLS + HSTS | Cheap, database never exposed publicly, one deployable, and a different origin from the Pages demo |
+| Runtime | Node 22 LTS + Fastify | Same runtime as today; the deterministic engine is shared, not reimplemented |
+| Code sharing | Extract `parse`, `stage`, `stats`, `trend` into `engine/` ES modules imported by both the public shell and the private service (M3-P3) | One implementation of every rule; the public shell keeps its CSP and synthetic-only data |
+| Database | Managed Postgres 16 (Neon or Fly Postgres): encryption at rest, point-in-time recovery, cheap snapshots | Unique keys, foreign keys, transactions and restore drills without hand-rolled file backups. SQLite on a single volume is the fallback if one box is preferred |
+| Data model | `owner`, `account`, `statement`, `transaction`, `category_rule`, `budget_line`, `revision`, `debt_snapshot`, `session`; money is `BIGINT` pennies with `CHECK` constraints; unique statement keys and `(account_id, source_id)` per owner; revisions append-only | Carries the prototype's keys and all-or-nothing boundary into the database, where the browser cannot bypass them |
+| Auth | One owner row seeded by CLI; WebAuthn passkey preferred, email magic link as fallback; session table; `__Host-` cookie with HttpOnly, Secure, SameSite=Strict; 12 h idle / 7 d absolute; double-submit CSRF token | Owner allowlist with no user-management surface and no password store |
+| Secrets | Host secret manager (Fly secrets / Doppler); no secret in Git or a committed `.env` | Matches `AGENTS.md` rule 1 |
+| Network | HTTPS ingress only; no outbound calls except an optional transactional mail provider; CSP with `connect-src 'self'` | Keeps the prototype's no-egress property |
+| Backups | Nightly `pg_dump` encrypted client-side to private object storage, 30-day retention, restore drill each milestone | Tested restore is an M3 acceptance criterion |
+| Logging | Request and outcome level only; no amounts, descriptions, account numbers or raw rows | Keeps raw data out of logs |
+
+**Alternative — option B: Cloudflare Workers + D1 + Zero Trust Access.** Lowest cost and nothing to patch; Access provides the owner-email allowlist with passkey/OTP. Trade-offs: the engine must stay Worker-compatible, per-request CPU limits, D1 is single-writer with 30-day Time Travel backups, and data lives in Cloudflare's SQLite dialect. Choose B only if zero-operations hosting matters more than portability.
+
+**Alternative — option C: self-hosted VPS.** Most control, highest operational burden (patching, TLS renewal, offsite backups). Not recommended for a single owner.
+
+Decisions needed before M3-P1 closes: option A or B; host and region; passkey or magic link; and whether Google Sheets stays authoritative for budgets and net worth.

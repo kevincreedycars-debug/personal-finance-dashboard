@@ -7,11 +7,17 @@ With Node 22, run npm start and open http://127.0.0.1:4173/personal-finance/ . S
 ## Browser tests
 Run npm ci then npx playwright install chromium then npm test. Alternatively set CHROME to an installed Chromium executable before testing. The suite starts an isolated loopback server, uses browser-generated synthetic fixtures in temporary storage, verifies the file picker, rejection paths, cancellation, successful import, budget and category edits, periods, network requests and reset. It checks the docs file list and rejects symlinks. It cannot detect sensitive content manually inserted into allowed files. Review every diff. No CSVs belong in the repository.
 
-## Publication gate · currently closed
+## Publication gate · cleared 26 December 2026
 1. Confirm owner, repository name, visibility, intended audience and permission to publish the synthetic shell. Treat all served bytes as public regardless of repository privacy. No real data even in private Git history, logs, screenshots, issues, test fixtures or URLs.
 2. After approval only, review the exact staged files, run the tests and push the reviewed branch to the confirmed repository. Select Settings → Pages → Deploy from a branch → approved branch → /docs → Save. Only docs/index.html, docs/assets/site.css, docs/assets/app.js, docs/assets/local.js and docs/.nojekyll belong there. Never publish the repository root. Later pushes to that source can publish changes.
 3. Open the resulting project URL signed out. Confirm the map and synthetic imports work, only expected resources load, and README and test paths are inaccessible via Pages. Revert a faulty change to the last reviewed version. Disable Pages if exposure is suspected.
 [GitHub publishing source guide](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+
+## Publication record · 26 December 2026
+- Repository: https://github.com/kevincreedycars-debug/personal-finance-dashboard (public, branch main, no licence, personal use). Pages: Deploy from a branch → main → /docs, HTTPS enforced.
+- Live: https://kevincreedycars-debug.github.io/personal-finance-dashboard/ — signed-out check returned HTTP 200, four same-origin requests, zero page errors, working system map and synthetic import.
+- Confirmed 404 on the deployed URL: README.md, tests/test.cjs, tests/serve.cjs, package.json, package-lock.json, SETUP.md, AGENTS.md, .gitignore.
+- Rollback: revert the commit and push, or disable Pages if exposure is suspected (steps in TASKS.md §3.1).
 
 ## Trust boundaries
 Pages serves code only. The browser generates fictional values, reads selected files locally and stores the working ledger in unencrypted browser storage. CSP blocks network connections. There is no login, analytics or server sync. Other scripts on the same origin can access these values. Paths are not security boundaries. A separate private deployment is required before real use. Keep this shell disconnected.

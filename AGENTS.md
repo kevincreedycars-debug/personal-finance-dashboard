@@ -8,7 +8,7 @@ Read this file first, then `HANDOVER.md`, `TASKS.md`, `ROADMAP.md` and `README.m
 - Development baseline: `Personal-Finance-Pages-validated.zip`, SHA-256 `52EA30CAEB96E63917BC692181AC393FE4C7A8DD6C2B64D9700DBDDBEAA39001B`, extracted into the folder on 2026-12-26 and matching the workspace byte-for-byte (v0.1.1 in `CHANGELOG.md`). Never edit its validated content without recording the change.
 - Superseded: `Personal-Finance-Pages.zip` (v0.1.0). Both archives are local artefacts and are deliberately ignored by Git.
 - Package: `personal-finance-shell`. Node 22 (validated on v22.19.0). No build step and no runtime dependency; Playwright 1.56.1 is a dev dependency for tests only.
-- Published surface (**not yet published**): `docs/` only — `index.html`, `assets/app.js`, `assets/local.js`, `assets/site.css`, `.nojekyll`.
+- Published surface (live since 2026-12-26 at `https://kevincreedycars-debug.github.io/personal-finance-dashboard/`, repository `kevincreedycars-debug/personal-finance-dashboard`, public, `main` + `/docs`): `docs/` only — `index.html`, `assets/app.js`, `assets/local.js`, `assets/site.css`, `.nojekyll`.
 
 ## 2. Single source of truth
 
