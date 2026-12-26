@@ -2,11 +2,13 @@
 
 Milestones are sequential and incremental; each is verifiable and leaves the dashboard working. Status is maintained here and in `TASKS.md` only.
 
+Demo track: the public synthetic shell in `docs/` was rebuilt in v0.4.0 (five reporting periods, charts, accounts panel, category limits, progress tab driven by this table; see `CHANGELOG.md`). It is a demonstration of the reporting model on browser-generated data, not evidence for any private milestone, so the states below are unchanged.
+
 | ID | Milestone | Status | Depends on |
 | --- | --- | --- | --- |
 | M1 | Development harness and baseline validation | **DONE** (2026-12-26) | — |
 | M2 | GitHub repository and synthetic dashboard deployment | **DONE** (2026-12-26) | M1 |
-| M3 | Private database and authenticated backend | PREPARED (blocked on B-03) | M2 |
+| M3 | Private database and authenticated backend | **IN PROGRESS** (local build complete in the separate private repository; provisioning blocked on B-03) | M2 |
 | M4 | Bank statement import and reconciliation engine | PLANNED | M3 |
 | M5 | Transaction categorisation and budget engine | PLANNED | M4 |
 | M6 | Historical budget and net worth migration | PLANNED | M3, M5 |
@@ -51,6 +53,25 @@ Objective: move the working ledger to an owner-only private origin with server-s
 Depends on: M2. Blocked on: owner selection of provider, runtime and database engine (B-03). Recommendation in `ARCHITECTURE.md` §5.1, prepared task list in `TASKS.md` §4.
 
 Acceptance criteria: separate protected origin for private UI and API; owner-allowlist sign-in with secure HttpOnly SameSite sessions; every read and write ownership-checked; cross-owner denial, CSRF protection and logout covered by tests; unique statement and row keys enforced in the database with integer pennies only; `ledger.push` replaced by a database transaction; secrets held in a secret manager; encrypted storage plus a tested restore; no raw rows in logs; the public demo shell stays separate and public-safe.
+
+Local build evidence (2026-12-26, synthetic data only; nothing hosted):
+
+| Criterion | State | Evidence |
+| --- | --- | --- |
+| Separate protected origin for private UI and API | MET locally | `server/app.mjs` + `private/`; `/api/*` returns 401 and `/` returns 302 → `/sign-in` when anonymous (`tests/private.test.cjs`) |
+| Owner-allowlist sign-in, secure HttpOnly SameSite sessions | MET locally | `db/auth.mjs`; cookie asserted `__Host-pf_session`, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`; single-use hashed codes, 10-minute expiry, 5 attempts |
+| Every read and write ownership-checked | MET | `owner_id` on every owned row plus composite foreign keys; second-owner session sees zero rows and cannot touch a foreign row key |
+| Cross-owner denial, CSRF, logout covered by tests | MET | `tests/m3.test.cjs` and `tests/private.test.cjs`; missing or wrong `x-pf-csrf` → 403 before any write; logout clears the cookie and the token is refused immediately |
+| Unique statement and row keys in the database, integer pennies only | MET | Partial unique indexes and `CHECK` constraints in `db/migrations/sqlite/`; `STRICT` tables reject non-integer money |
+| `ledger.push` replaced by a database transaction | MET locally | `db/store.mjs` import path in one transaction, staged all-or-nothing by `engine/stage.mjs` |
+| Secrets in a secret manager | NOT MET — needs B-03 | No secret exists yet; the local launcher reads `PF_OWNER_EMAILS` from the environment and prints a code only on loopback |
+| Encrypted storage plus a tested restore | PARTLY | Restore is tested and refuses tampered input (`db/backup.mjs`); encryption at rest requires the hosted database |
+| No raw rows in logs | MET | Log lines are method, path and status only, asserted by `tests/private.test.cjs` |
+| Public demo shell separate and public-safe | MET | `docs/` carries only synthetic demo code (v0.4.0, see `CHANGELOG.md`); no private file, statement or real figure is reachable from it; `tests/serve.cjs` still asserts exactly the six expected entries (`.nojekyll`, `index.html`, `assets/`, `assets/app.js`, `assets/local.js`, `assets/site.css`) and `npm test` asserts four same-origin requests and zero page errors |
+
+Remaining for M3 closure: B-03 owner decision (host, region, auth delivery, role of Google Sheets, owner allowlist identity), then hosting, secret manager, hosted migrations and a hosted restore drill. Design and steps: `SUPABASE.md` in the private repository.
+
+Repository split (recorded 2026-12-26 with v0.4.0): the local M3 stack — `server/`, `db/`, `engine/`, `private/`, `tests/m3.test.cjs`, `tests/private.test.cjs`, `SUPABASE.md` — now lives in its own local repository, `d:\Personal Finance Private` (single commit `3ee637c`, clean tree, no remote), and the public `.gitignore` allowlists no private path. `AGENTS.md` §7 states the split: private code, data and configuration never enter this repository, and `docs/` stays synthetic. The M3 evidence rows in `HANDOVER.md` §3 were produced before the split; `npm run test:core` in the private repository re-runs the two suites behind them and passes. M3 stays IN PROGRESS until B-03 is answered and the hosted pieces exist. Nothing in the public `docs/` surface depends on the private code.
 
 ## M4 · Bank statement import and reconciliation engine
 

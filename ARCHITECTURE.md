@@ -2,7 +2,7 @@
 
 Status legend: **BUILT** (validated in the prototype), **IN PROGRESS**, **PLANNED**, **BLOCKED**, **DISCONNECTED**.
 
-## 1. Current architecture (v0.1.x prototype)
+## 1. Current architecture (public demo, v0.4.0)
 
 ```
 Owner workstation                         Browser (single origin, loopback or Pages)
@@ -13,20 +13,37 @@ Owner workstation                         Browser (single origin, loopback or Pa
                                              localStorage  pf-demo-v2:<path>
                                                         │
                                                         ▼
-                                             draw() → overview, wealth, ledger, history
+                                             draw() → overview, accounts, wealth, charts,
+                                                      budget, review, reconciliation,
+                                                      progress, ledger, history
+
+ROADMAP.md · TASKS.md · CHANGELOG.md ──npm run register──▶ tools/register.cjs
+                                                             │ embeds one JSON object
+                                                             ▼
+                                                   REGISTER in docs/assets/app.js ──▶ #progress tab
+                                                   (tests/test.cjs fails on drift)
 ```
+
+Locations: every row except the six M3 backend rows (`engine/`, `db/`, `server/`, `private/`, hosted migrations) lives in this repository. Those rows live in the private repository `d:\Personal Finance Private`, which has its own Git history and no remote; nothing there may enter this repository.
 
 | Component | File | Status | Responsibility |
 | --- | --- | --- | --- |
-| Static entry point | `docs/index.html` | BUILT | Markup, CSP meta, system map, controls |
-| Presentation | `docs/assets/site.css` | BUILT | Layout, responsive flex, flow diagram |
-| Parser + reporting engine | `docs/assets/app.js` | BUILT | `parse`, `stage`, `stats`, `draw`, `sample` |
-| Persistence + wealth engine | `docs/assets/local.js` | BUILT | `snapshot`, `save`, `restore`, `resetDemo`, `init`, `trend` |
-| Regression suite | `tests/test.cjs` | BUILT | End-to-end Playwright checks |
+| Static entry point | `docs/index.html` | BUILT | Markup, CSP meta, system map, section navigation, panels `#overview`, `#accounts`, `#wealth`, `#charts`, `#import`, `#budget`, `#progress`, `#data` |
+| Presentation | `docs/assets/site.css` | BUILT | Layout, responsive flex, flow diagram, v0.4.0 navigation, tiles, tables, tags and bars |
+| Parser + reporting engine | `docs/assets/app.js` | BUILT | `parse`, `stage`, `stats`, `PERIODS`/`periodStart`, `series`/`netOn`, `bucketize`, `line`/`bars`, `renderOverview`, `renderAccounts`, `renderBudget`, `renderProgress`, `draw`, `sample` |
+| Persistence + wealth engine | `docs/assets/local.js` | BUILT | `snapshot`, `save`, `restore`, `resetDemo`, `init`, `trend`, `debtAt`, category `limits` |
+| Progress register | `tools/register.cjs` | BUILT (v0.4.0) | Reads `ROADMAP.md`, `TASKS.md` and `CHANGELOG.md`; embeds one JSON object in `docs/assets/app.js`; `npm run register`; drift fails `npm test` |
+| Regression suite | `tests/test.cjs` | BUILT | End-to-end Playwright checks, including register equality with the documents |
 | Static server + doc guard | `tests/serve.cjs` | BUILT | Serves `/personal-finance/`, asserts exact `docs/` file list, rejects symlinks |
 | Git repository | `.git` (branch `main`) | BUILT (M2) | Version control; deny-by-default ignore; remote `kevincreedycars-debug/personal-finance-dashboard` (public) |
 | GitHub Pages | — | BUILT (M2) | Serves `docs/` only from `main` + `/docs`; HTTPS enforced; live at `https://kevincreedycars-debug.github.io/personal-finance-dashboard/` |
-| Private backend + database | — | PLANNED (M3) | Authenticated owner-only ledger |
+| Shared deterministic engine | `engine/*.mjs` | BUILT (M3) | `money`, `dates`, `model`, `parse`, `stage`, `report`, `trend`, `digest`, `reconcile`, `demo`, `index`; imported by the private service and pinned to the browser shell's golden figures (`475500`, `41500`, `owed_pennies 46000`) by the private `tests/m3.test.cjs` |
+| Private database | `db/open.mjs`, `db/store.mjs`, `db/migrations/sqlite/` | BUILT locally (M3) | 14 domain tables, composite owner-scoped foreign keys, 11 append-only triggers, 2 integrity views, integer pennies |
+| Private auth | `db/auth.mjs` | BUILT locally (M3) | Owner allowlist, single-use hashed sign-in codes, sessions, CSRF tokens |
+| Private backup/restore | `db/backup.mjs` | BUILT locally (M3) | Owner-scoped JSON backup with SHA-256 and per-table counts; integrity-checked restore |
+| Private origin | `server/app.mjs`, `server/start.mjs`, `private/` | BUILT locally (M3) | Strict headers, session gate, CSRF on every write, redacted logging, sign-in and ledger UI |
+| Hosted Postgres + RLS | `db/migrations/supabase/` | PLANNED (blocked on B-03) | Same schema for PostgreSQL 15+ with row level security; see `SUPABASE.md` |
+| Hosted private backend | — | PLANNED (blocked on B-03) | Authenticated owner-only ledger on its own origin |
 | Synthetic bank exporters | app `sample()` | BUILT | River (signed) and Hill (debit/credit) layouts, structure validation only |
 
 ## 2. Deterministic engine contracts (as built)
@@ -55,16 +72,17 @@ Baseline with no statements: River £900.00, Hill £2,500.00. The demo's first w
 
 ### 2.5 Reporting semantics
 
-- Periods relative to closing date `t`: WTD `t-6 … t` (Monday start), MTD `YYYY-MM-01 … t`, rolling 30 days `t-29 … t`.
+- Periods relative to closing date `t`: WTD `t-6 … t` (Monday start), MTD `YYYY-MM-01 … t`, rolling 30 days `t-29 … t`, year to date `YYYY-01-01 … t`, lifetime `ledger[0].from … t`. The demo offers all five; the private criteria name four of them and lifetime.
 - Income = sum of positive non-transfer rows; spending = sum of negative non-transfer rows; savings = income − spending.
 - Weekly comparison uses full Monday–Sunday windows; category impact = prior spend − current spend; positive income movement increases savings.
 - Monthly cap applies to all external debits inside the MTD window and is independent of the selected period.
-- Net wealth = both cash balances − last known aggregate debt. Debt snapshots are dated at each Sunday close and carry forward; daily cash is reconstructed backwards from closing balances. The trend polyline is normalised by the value span (`90/span`) so every point stays inside the `0 0 640 110` viewBox, and `tests/test.cjs` asserts that for all three periods.
+- Net wealth = both cash balances − last known aggregate debt. Debt snapshots are dated at each Sunday close and carry forward, and the earliest known snapshot (`debtAt`) carries back to earlier days, so the lifetime series starts 2026-05-25 rather than at an empty value; daily cash is reconstructed backwards from closing balances. The trend polyline is normalised by the value span (`90/span`) so every point stays inside the `0 0 640 110` viewBox, and `tests/test.cjs` asserts that for all five periods, plus the same bounds for every chart shape in `#charts`.
+- Category budgets are monthly integer pennies held in `limits`; the overall monthly cap (`budget`) remains independent of both the selected period and the category limits. Budget versus actual compares month-to-date spending against the limit in the same month, and shows the previous month's actual spend beside it.
 - Not modelled: investments, refunds, pending transactions, credit cards as accounts, partial weeks, property value, interest accrual, principal split.
 
 ### 2.6 Persistence
 
-Snapshot `version: 2` → `{version, batches, budget, rules, debts}` written to `localStorage['pf-demo-v2:' + pathname]`. `restore()` replays and re-validates every batch before replacing the ledger and rolls back on failure. Limits: 520 batches, 100 KB per CSV, 12 MB backup. Saving pauses when storage is unavailable or changed in another tab.
+Snapshot `version: 2` → `{version, batches, budget, rules, debts, limits}` written to `localStorage['pf-demo-v2:' + pathname]`. `restore()` replays and re-validates every batch before replacing the ledger, validates `limits` as known categories with positive integer pennies, and rolls the ledger and limits back on failure. Limits: 520 batches, 100 KB per CSV, 12 MB backup. Saving pauses when storage is unavailable or changed in another tab.
 
 ## 3. Trust boundaries
 
@@ -124,3 +142,32 @@ Executive Assistant  <-- DISCONNECTED; approved public-safe text only
 **Alternative — option C: self-hosted VPS.** Most control, highest operational burden (patching, TLS renewal, offsite backups). Not recommended for a single owner.
 
 Decisions needed before M3-P1 closes: option A or B; host and region; passkey or magic link; and whether Google Sheets stays authoritative for budgets and net worth.
+
+## 6. Private origin as built (M3, local SQLite)
+
+Every path in this section is in the private repository `d:\Personal Finance Private`. It is documented here so the design stays readable from the public side; the code and its suites are not in this repository.
+
+```
+owner browser ──HTTPS/loopback──▶ server/app.mjs  (session gate → CSRF gate → handler)
+                                     │  static: private/index.html, private/sign-in.html, private/assets/*
+                                     │  api:    /api/code /api/session /api/logout /api/state /api/backup
+                                     │          /api/import /api/rule /api/category /api/budget
+                                     │          /api/liability /api/liability/balance /api/review
+                                     ▼
+                                  db/store.mjs ──▶ engine/*.mjs (parse, stage, report, trend)
+                                     │
+                                     ▼
+                                  db/open.mjs → var/pf-private.db (SQLite, WAL, ignored by Git)
+                                     ▲
+                                  db/backup.mjs  writeBackup() / restoreBackup()
+```
+
+- Every request carries the `__Host-pf_session` cookie; a missing, expired or revoked session is answered `401` for `/api/*` and `302 → /sign-in` for the page. Unknown paths outside `/api/*` are a flat `404`, signed in or not.
+- Every mutating call must echo the session's CSRF token in `x-pf-csrf`; the check runs before the handler, so a refused request writes nothing.
+- Every store function takes `ownerId` and every statement filters on it. Composite foreign keys `(owner_id, …)` and partial unique indexes (one current revision per statement key, one active rule per description, one current budget line, one current liability balance and snapshot) live in the database, not the application.
+- Append-only guards are triggers: ledger entries may change `category` only; statements, budget lines, liability balances and net worth snapshots may gain `superseded_by` only; review items may gain a resolution only; `revision` and `import_log` never change or disappear.
+- Integrity views `statement_balance_check` and `statement_chain_check` must stay empty; `tests/m3.test.cjs` asserts both, and asserts that a tampered backup is refused by `restoreBackup()`.
+- Logs record method, path and status plus non-sensitive auth events. No amount, description, category, code, token or email reaches a log line.
+- Money is integer pennies in every column; weekly budget lines convert once by `(amount * 52 + 6) / 12` and a `CHECK` constraint enforces the stored monthly figure, so no other conversion can drift.
+- The public demo in `docs/` remains independent: no session, no key, no network path. Its figures (`£4,755.00` cash, WTD net `£415.00`, debt `£460.00`) are asserted in this repository's `tests/test.cjs`, and the private `tests/m3.test.cjs` pins the matching pennies (`475500`, `41500`, `46000`); the parity assertions that once shared one process were dropped with the split (finding F-16).
+- Hosted equivalents, auth and RLS detail, and the remaining owner decisions are in `SUPABASE.md`.

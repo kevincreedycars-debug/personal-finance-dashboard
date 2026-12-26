@@ -1,4 +1,4 @@
-*
+﻿*
 !/.gitignore
 !/README.md
 !/SETUP.md
@@ -20,3 +20,5 @@
 !/tests/
 !/tests/test.cjs
 !/tests/serve.cjs
+!/tools/
+!/tools/register.cjs

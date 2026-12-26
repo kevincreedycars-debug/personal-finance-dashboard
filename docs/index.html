@@ -2,13 +2,32 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'">
 <title>Personal finance</title>
 
-<link rel="stylesheet" href="./assets/site.css"><body><header><b>◒　PERSONAL FINANCE</b><small>Local processing · Synthetic GBP only</small></header>
-<header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option></select></header>
+<link rel="stylesheet" href="./assets/site.css"><body>
+<header class=top><b>◒　PERSONAL FINANCE</b><small>Synthetic GBP only · v<span id=version>—</span></small></header>
+<nav class=nav aria-label="Sections"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#charts">Charts</a><a href="#import">Import</a><a href="#budget">Budget</a><a href="#progress">Progress</a><a href="#data">Data</a><a href="#map">System map</a></nav>
+<header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
+<p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs on this page.</p>
+<small id=saved role=status></small>
+<div id=overview></div>
+<div id=accounts></div>
+<div id=wealth></div>
+<div id=charts></div>
+<article id=import><h2>Statement import centre</h2>
+<p>Download both synthetic samples, then choose the two CSVs together. Each pair advances the demo by one week. Use synthetic statements only.</p>
+<div class=row><button id=sample>River CSV</button><button id=other>Hill CSV</button><input aria-label="Statement files" type=file multiple accept=".csv" id=files></div>
+<div id=status role=status></div><div id=checks></div><div id=preview></div>
+<h3>Uncategorised review</h3><div id=review></div>
+<details><summary>Correct categories · applies to all past and future exact merchant matches</summary><div id=mapping></div></details>
+<h3>Reconciliation status</h3><div id=recon></div>
+<small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
+<div id=budget></div>
+<div id=progress></div>
+<article id=data><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article>
 <details id=map><summary>View system map · built and planned</summary>
 <section>
 <article><h2>Public shell → local browser</h2>
 <div class=flow>
-<div><b>BUILT · STATIC FILES</b>Pages-ready HTML, CSS and JS<br>Public code only · publishing pending</div><span>↓ Browser runs demo generator</span><div><b>BUILT　01</b>River + Hill mock CSVs</div>
+<div><b>BUILT · STATIC FILES</b>Pages-ready HTML, CSS and JS<br>Public code only · live demo</div><span>↓ Browser runs demo generator</span><div><b>BUILT　01</b>River + Hill mock CSVs</div>
 <span>↓ Signed amounts or debit / credit</span>
 <div><b>BUILT　02</b>Check account, dates &amp; IDs</div>
 <span>↓ One complete week per bank</span>
@@ -20,23 +39,16 @@
 </div><small>Saved on this browser origin. No outward connection.</small></article>
 <article><h2>Future · separate private service</h2>
 <div class=flow>
-<div class=stop><b>BLOCKED</b>Real statement formats<br><small>Awaiting approved redacted samples</small></div>
+<div class=stop><b>BLOCKED</b>Real statement formats<br><small>Awaiting approved redacted samples (B-04)</small></div>
 <span>↓ Source columns</span>
-<div class=work><b>IN PROGRESS</b>Bank adapter design<br><small>Two mock layouts working</small></div>
+<div class=work><b>IN PROGRESS</b>Generic import engine<br><small>Adapters, dedupe and reconciliation written and tested on synthetic files</small></div>
 <span>↓ Normalised rows through checks 02–03</span>
-<div class=plan><b>PLANNED</b>Sign-in → owner check on every request</div><span>↓ Authorised entries only</span><div class=plan><b>PLANNED</b>Private ledger + server-side Sheets adapter</div>
+<div class=work><b>IN PROGRESS</b>Sign-in → owner check on every request<br><small>Built and tested locally · not hosted (B-03)</small></div><span>↓ Authorised entries only</span><div class=work><b>IN PROGRESS</b>Private ledger + database transaction<br><small>SQLite locally · Supabase migrations ready</small></div>
 <span>↓ Reconciled totals + approved budget mapping</span>
-<div class=plan><b>PLANNED</b>Private dashboard with history</div>
+<div class=plan><b>PLANNED</b>Hosted private dashboard with history</div>
 </div>
 <small>Later · business income enters through its own adapter. </small>
 <div class=flow><div class=stop><b>DISCONNECTED</b>External dashboard<br>Nothing shared</div></div></article>
 </section>
-</details><p>Demo only · Shared origin storage · No authentication. Never select real statements.</p><small id=saved role=status></small><div id=wealth></div><div id=overview></div>
-<article><h2>Import next week</h2>
-<p>Download both samples, then choose the two CSVs together. Each pair advances the demo by one week. Use synthetic statements only.</p>
-<div class=row><button id=sample>River CSV</button><button id=other>Hill CSV</button><input aria-label="Statement files" type=file multiple accept=".csv" id=files></div>
-<div id=status role=status></div><div id=preview></div>
-<small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
-<article><details><summary>Correct categories · applies to all past and future exact merchant matches</summary><div id=mapping></div></details></article>
-<article><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article><div id=history></div>
+</details><p>Demo only · Shared origin storage · No authentication. Never select real statements.</p><div id=history></div>
 <script src="./assets/local.js"></script><script src="./assets/app.js"></script></body></html>

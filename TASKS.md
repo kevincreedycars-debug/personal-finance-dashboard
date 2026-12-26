@@ -9,9 +9,9 @@ Only open work plus the M1 and M2 closures are listed; completed history lives i
 | --- | --- | --- | --- | --- |
 | B-01 | Repository owner, name, visibility, licence and intended audience not confirmed | M2 | CLEARED 2026-12-26 | — owner confirmed account `kevincreedycars-debug`, repository `personal-finance-dashboard`, public, no licence, personal use |
 | B-02 | Permission to run `git init`, commit, create the remote and enable Pages not granted | M2 | CLEARED 2026-12-26 | — owner authorised `git init`, public repository creation, push to `main`, Pages from `main` with `/docs` |
-| B-03 | Private backend hosting/runtime and database engine not selected | M3 | OPEN | Approve option A (or B) in `ARCHITECTURE.md` §5.1 and confirm host, region, auth method and the role of Google Sheets |
+| B-03 | Private backend hosting/runtime and database engine not selected | M3 hosting (local build complete in the separate private repository) | OPEN | Answer the five questions in `SUPABASE.md` §5 (private repository): provider and region, auth delivery, owner allowlist identity, role of Google Sheets, hosting shape |
 | B-04 | No approved redacted bank exports, and banks/currencies/account ownership unconfirmed | M4 | OPEN | Provide approved redacted exports with opening and closing balances |
-| B-05 | Budget tab, personal share, date locale and debt sign convention unconfirmed | M6 | OPEN | Review the mapping questions listed in the private `Finance-migration.md` |
+| B-05 | Budget tab, personal share, date locale and debt sign convention unconfirmed | M6 | OPEN | Review the mapping questions in `Finance-migration.md` (the untracked worksheet in this folder) |
 | B-06 | Executive Assistant boundary and non-sensitive field allowlist not authorised | M9 | OPEN | Separate written authorisation when M9 is scheduled |
 
 ## 2. M1 · Development harness and baseline validation — DONE (2026-12-26)
@@ -67,24 +67,62 @@ Deployment notes:
 
 | ID | Finding | Resolution |
 | --- | --- | --- |
-| F-05 | System-map copy in `docs/index.html` still reads "Public code only · publishing pending" on the live site | Not changed in M2: the brief was to deploy the validated shell without redesigning it. Copy-only edit proposed with owner approval at the next `docs/` change |
+| F-05 | System-map copy in `docs/index.html` still reads "Public code only · publishing pending" on the live site | RESOLVED in M3: line 11 now reads "Public code only · live demo". Copy-only edit; the site updates on the next reviewed push |
 
-## 4. M3 · Private database and authenticated backend — PREPARED, BLOCKED ON B-03
+## 4. M3 · Private database and authenticated backend — IN PROGRESS (local build done, provisioning blocked on B-03)
 
-Recommended architecture: `ARCHITECTURE.md` §5.1 — option A (Node 22 + Fastify + managed Postgres on a separate private origin), option B (Cloudflare Workers + D1 + Access) as the serverless fallback.
+Recommended architecture: `ARCHITECTURE.md` §5.1 — option A (Node 22 + Fastify + managed Postgres on a separate private origin), option B (Cloudflare Workers + D1 + Access) as the serverless fallback. Design, auth and access-control detail: `SUPABASE.md`.
 
 | ID | Task | Status |
 | --- | --- | --- |
 | M3-P1 | Owner selects the option and confirms host, region, auth method (passkey or magic link) and the role of Google Sheets | BLOCKED (B-03) |
-| M3-P2 | Draft schema and migrations: owner/account/statement/transaction tables, integer pennies, unique statement and row keys per owner, append-only revisions, no raw rows in logs — reviewed before any migration runs | TODO |
-| M3-P3 | Extract the deterministic engine (`parse`, `stage`, `stats`, `trend`) into shared modules used by both the public shell and the private service; keep `npm test` green and public behaviour unchanged | TODO |
-| M3-P4 | Private origin: owner-allowlist sign-in, HttpOnly SameSite session cookie, CSRF protection, logout, strict headers; unauthenticated requests denied | TODO |
-| M3-P5 | Private API and UI on the new origin; replace `ledger.push` with a database transaction; ownership check on every read and write; tests for cross-owner denial, CSRF, session expiry and logout | TODO |
-| M3-P6 | Encrypted storage and backups with a tested restore; secrets in a secret manager; log redaction | TODO |
-| M3-P7 | Acceptance evidence in `HANDOVER.md`; update `TASKS.md`, `ROADMAP.md`, `CHANGELOG.md`; prepare M4 (blocked on B-04) | TODO |
+| M3-P2 | Draft schema and migrations: owner/account/statement/transaction tables, integer pennies, unique statement and row keys per owner, append-only revisions, no raw rows in logs — reviewed before any migration runs | DONE (local) — `db/migrations/sqlite/0001_init.sql`, `0002_guards.sql`; hosted mirror `db/migrations/supabase/0001_init.sql`, `0002_rls.sql` |
+| M3-P3 | Extract the deterministic engine (`parse`, `stage`, `stats`, `trend`) into shared modules used by both the public shell and the private service; keep `npm test` green and public behaviour unchanged | DONE — `engine/*.mjs`; `tests/test.cjs` asserts the browser shell matches the engine for cash, WTD net, delta, driver, the 8-point trend polyline and both generated fixtures |
+| M3-P4 | Private origin: owner-allowlist sign-in, HttpOnly SameSite session cookie, CSRF protection, logout, strict headers; unauthenticated requests denied | DONE (local) — `server/app.mjs`, `server/start.mjs`, `db/auth.mjs`, `private/` |
+| M3-P5 | Private API and UI on the new origin; replace `ledger.push` with a database transaction; ownership check on every read and write; tests for cross-owner denial, CSRF, session expiry and logout | DONE (local) — `db/store.mjs`, `tests/m3.test.cjs`, `tests/private.test.cjs` |
+| M3-P6 | Encrypted storage and backups with a tested restore; secrets in a secret manager; log redaction | PARTIAL — `db/backup.mjs` round trip and tamper refusal tested, logs redacted; encryption at rest and a secret manager need the hosted host (B-03) |
+| M3-P7 | Acceptance evidence in `HANDOVER.md`; update `TASKS.md`, `ROADMAP.md`, `CHANGELOG.md`; prepare M4 (blocked on B-04) | IN PROGRESS — evidence recorded in `HANDOVER.md` §3.3 and `ROADMAP.md` M3; M4 still blocked on B-04 |
+| M3-P8 | Provision the approved host, run the hosted migrations, move the service-role key into the host secret manager, rehearse a hosted restore, add `db/pg.mjs` and re-run `tests/m3.test.cjs` against PostgreSQL | BLOCKED (B-03) |
 
-M3-P3 can start without B-03; everything else waits on the owner's decision.
+Local commands, all run from `d:\Personal Finance Private`: `npm run test:core` (both M3 suites), `npm test` (fails until the M4/M5/Postgres suites exist — F-15), `npm run private` (loopback origin, `PF_OWNER_EMAILS` required, `PF_DEV_CODE=1` allowed on loopback only). `npm test` in this repository remains the browser regression suite for the public shell.
+
+### 4.1 Findings from M3 (local build)
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-06 | SQLite rejects `DELETE … LIMIT 1` unless the build enables `SQLITE_ENABLE_UPDATE_DELETE_LIMIT`, so the append-only test could not use it | The guard test deletes by `id` subquery instead; the trigger still aborts it |
+| F-07 | The schema holds 15 tables including `schema_migration` (14 domain tables), 11 triggers, 2 views and 8 indexes | `tests/m3.test.cjs` asserts exactly those counts; documents say "14 domain tables" |
+| F-08 | The private origin answered `401` for unknown paths such as `/server/app.mjs` — fail-closed but ambiguous | `server/app.mjs` returns a flat `404` for any path outside the static list and `/api/*`; asserted by `tests/private.test.cjs` |
+| F-09 | A repeat upload is caught by the file digest, while `parseStatement()` separately rejects a week whose expected start no longer matches the ledger | Both behaviours are kept and tested apart: the digest path through `db/store.mjs`, the parse path through the HTTP import route |
+| F-10 | `appliedMigrations()` returns `name` and `applied_at` only, so an early test assertion on a `sha256` field failed | Assertion corrected to the real shape; the digest is still recorded in `schema_migration` by `db/open.mjs` |
 
 ## 5. Later milestones
 
 No tasks are opened for M4–M10 yet; their acceptance criteria are in `ROADMAP.md`. Tasks are opened per milestone once the preceding milestone is DONE and its blockers are cleared.
+
+## 6. Public demo track · v0.4.0 — DONE (2026-12-26), published
+
+Demonstration work on the public synthetic shell only. It advances no private milestone and touches no real data. Published by owner authorisation on 2026-12-26 (see `HANDOVER.md` §3 for the commit and the post-publish verification); routine synthetic improvements to `docs/` are authorised from here on provided every publication safety check passes.
+
+| ID | Task | Status |
+| --- | --- | --- |
+| D-01 | Rebuild the demo page with section navigation, live-demo banner, version badge and anchors | DONE — `docs/index.html` |
+| D-02 | Five reporting periods (week to date, month to date, rolling 30 days, year to date, lifetime), each with its own start date and a net-worth series | DONE — `PERIODS`, `periodStart`, `series` in `docs/assets/app.js` |
+| D-03 | Charts: net worth, savings accumulation, income versus expenditure, debt reduction, spending by category, budget versus actual, all inside the `0 0 640 110` viewBox | DONE — `line`, `bars`, `bucketize` |
+| D-04 | Accounts panel: two synthetic feeds, three declared placeholders and the business placeholder kept apart | DONE — `ACCOUNTS`, `renderAccounts`, `#accounts` |
+| D-05 | Category budgets: per-category monthly limits, remaining/over states, allocation totals and last-month comparison | DONE — `limits` in the snapshot, `renderBudget`, `budgetBars` |
+| D-06 | Uncategorised review counter, reconciliation status panel (statements, reconciled-through date, duplicates blocked this session) and import history | DONE — `#review`, `#recon`, `#history` |
+| D-07 | Progress tab driven by the documents themselves | DONE — `tools/register.cjs` + `npm run register`; `tests/test.cjs` fails if `docs/assets/app.js` disagrees with `ROADMAP.md`, `TASKS.md` or `CHANGELOG.md` |
+| D-08 | Regression suite extended, `has()` made tolerant of asynchronous rendering, new `tools/` allowlist lines | DONE — `npm test` PASS |
+| D-09 | Documents updated for v0.4.0 | DONE — `CHANGELOG.md`, `ROADMAP.md`, `TASKS.md`, `ARCHITECTURE.md`, `README.md`, `HANDOVER.md` |
+
+### 6.1 Findings from v0.4.0
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-11 | The M3 local stack listed in `CHANGELOG.md` v0.3.0 (`server/`, `db/`, `engine/`, `private/`, `tests/m3.test.cjs`, `tests/private.test.cjs`, `SUPABASE.md`) and the `private` / `test:m3` scripts were absent from this working copy, while `ROADMAP.md`, `TASKS.md` and `HANDOVER.md` described them as present locally | Resolved by discovery, not by rewrite: the stack was **moved out of the public repository** into a separate local repository, `d:\Personal Finance Private` (its own Git history, single commit `3ee637c`, clean tree), and the public `.gitignore` no longer allowlists any private path. `AGENTS.md` §7 of the working copy records the two-repository split. Caveats in `ROADMAP.md`, `CHANGELOG.md` v0.4.0 and `HANDOVER.md` §4 now describe the relocation and point `M3` evidence at the private repository |
+| F-12 | A progress tab read from a hand-maintained list would drift from `ROADMAP.md` within one edit | `tools/register.cjs` embeds a JSON copy and `tests/test.cjs` recomputes it from the documents, so drift fails the suite |
+| F-13 | Playwright's `fill()` dispatches `input` only, never `change`; a limit typed into `#lim0` therefore did not commit | The handler stays on `onchange` (so typing does not redraw the panel mid-edit) and the test presses Enter after filling |
+| F-14 | A period starting before the first debt snapshot produced an empty net-worth value | `debtAt()` carries the earliest known snapshot back to earlier days; the lifetime series now starts 2026-05-25 |
+| F-15 | The private repository's `npm test` fails at once: `package.json`, `.gitignore` and its `README.md` name `tests/m4.test.cjs`, `tests/m5.test.cjs`, `tests/pg.test.cjs` and `db/pg.mjs`, none of which exist yet | Recorded, not fixed — it belongs to the private repository and to M4/M5. `npm run test:core` (m3 + private origin) passes there; the M4, M5 and Postgres-adapter suites are still to be written, so `ARCHITECTURE.md` §1 of the private repository and its `npm test` script overstate current coverage. Owner action: confirm the M4/M5 order, or trim the private `test` script until those suites exist |
+| F-16 | The engine-parity assertions that v0.3.0 added to the public `tests/test.cjs` are gone with the relocation | By design: the public suite cannot import across repositories. It still pins the same golden figures in the browser (`£4,755.00` cash, `£415.00` WTD net, `£460.00` debt), and the private `m3` suite pins the same numbers in `engine/`; both pass |

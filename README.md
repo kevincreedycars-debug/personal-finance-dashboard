@@ -4,8 +4,13 @@ Open this folder in VS Code. See SETUP.md for the exact assistant prompt. This i
 ## Local preview
 With Node 22, run npm start and open http://127.0.0.1:4173/personal-finance/ . Stop with Ctrl+C. Expand View system map. In Import next week, download River and Hill outside the project and select both together. Confirm the preview. Reload preserves the demo in localStorage on the same browser origin and path. Use one tab. Export an unencrypted JSON backup outside the project before clearing site data. Restore replays and reconciles all batches before replacing the ledger. Reset demo removes saved edits. If storage fills or another tab changes it, export unsaved work and reload. Downloaded files remain on disk.
 
+## Demo dashboard · v0.4.0 (uncommitted)
+The public demo now offers five reporting periods (week to date, month to date, rolling 30 days, year to date, lifetime), charts for net worth, savings, income versus expenditure, debt and spending by category, an accounts panel that keeps business placeholders apart, per-category monthly limits with budget versus actual, an uncategorised review counter, reconciliation status and a progress tab.
+
+The progress tab is not hand-maintained. tools/register.cjs reads ROADMAP.md, TASKS.md and CHANGELOG.md and embeds one JSON object in docs/assets/app.js, so run npm run register after editing those three documents. npm test recomputes it and fails when the embedded copy is stale.
+
 ## Browser tests
-Run npm ci then npx playwright install chromium then npm test. Alternatively set CHROME to an installed Chromium executable before testing. The suite starts an isolated loopback server, uses browser-generated synthetic fixtures in temporary storage, verifies the file picker, rejection paths, cancellation, successful import, budget and category edits, periods, network requests and reset. It checks the docs file list and rejects symlinks. It cannot detect sensitive content manually inserted into allowed files. Review every diff. No CSVs belong in the repository.
+Run npm ci then npx playwright install chromium then npm test. Alternatively set CHROME to an installed Chromium executable before testing. The suite starts an isolated loopback server, uses browser-generated synthetic fixtures in temporary storage, verifies the file picker, rejection paths, cancellation, successful import, budget and category edits, periods, network requests and reset. It checks the docs file list and rejects symlinks. It also checks the five reporting periods, chart geometry inside the viewBox, the accounts panel, category limits with their over/under states, the reconciliation panel, and that the progress tab matches ROADMAP.md, TASKS.md and CHANGELOG.md. It cannot detect sensitive content manually inserted into allowed files. Review every diff. No CSVs belong in the repository.
 
 ## Publication gate · cleared 26 December 2026
 1. Confirm owner, repository name, visibility, intended audience and permission to publish the synthetic shell. Treat all served bytes as public regardless of repository privacy. No real data even in private Git history, logs, screenshots, issues, test fixtures or URLs.
@@ -18,6 +23,15 @@ Run npm ci then npx playwright install chromium then npm test. Alternatively set
 - Live: https://kevincreedycars-debug.github.io/personal-finance-dashboard/ — signed-out check returned HTTP 200, four same-origin requests, zero page errors, working system map and synthetic import.
 - Confirmed 404 on the deployed URL: README.md, tests/test.cjs, tests/serve.cjs, package.json, package-lock.json, SETUP.md, AGENTS.md, .gitignore.
 - Rollback: revert the commit and push, or disable Pages if exposure is suspected (steps in TASKS.md §3.1).
+
+## Private origin · local only, not hosted (M3)
+
+The private stack moved out of this repository on 2026-12-26 into its own local repository, `d:\Personal Finance Private` (own Git history, no remote). Run the commands in this section from there; `npm run test:core` covers the database and private-origin suites. Nothing private is published, and nothing private belongs in this repository.
+With Node 22: set PF_OWNER_EMAILS to your own allowlist address, optionally set PF_DEV_CODE to 1 (loopback only, prints the one-time code to the console), then run npm run private and open http://127.0.0.1:4174/ . The launcher creates an empty owner database in var/, which Git ignores, so the first screen shows no rows and the opening cash balance only. That is expected: nothing is seeded outside the tests.
+
+Sign-in is owner-allowlisted and code-based; the session cookie is __Host-pf_session with HttpOnly, Secure, SameSite=Strict and Path=/. Every write needs the session's CSRF token, unknown paths return 404, and logs carry method, path and status only. The database is SQLite with integer pennies, owner-scoped composite foreign keys, append-only triggers and two integrity views. Weekly budget lines convert once by 52/12 and a CHECK constraint holds the stored monthly figure.
+
+Run npm run test:core in the private repository for the database and private-origin suites (tests/m3.test.cjs and tests/private.test.cjs). tests/private.test.cjs starts its own server on a temporary database, so it needs no environment variables. Hosted Postgres, row level security and the owner decisions are described in SUPABASE.md in that repository. Until a host is approved and storage is encrypted, never enter real statements, balances or account numbers.
 
 ## Trust boundaries
 Pages serves code only. The browser generates fictional values, reads selected files locally and stores the working ledger in unencrypted browser storage. CSP blocks network connections. There is no login, analytics or server sync. Other scripts on the same origin can access these values. Paths are not security boundaries. A separate private deployment is required before real use. Keep this shell disconnected.

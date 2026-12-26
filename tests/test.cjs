@@ -1,4 +1,4 @@
-const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs');
+const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
 (async()=>{
 const server=require('./serve.cjs')
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -13,61 +13,120 @@ p.on('pageerror',e=>errors.push(e.message))
 await p.goto(base)
 assert.equal((await p.request.get(base+'fixtures/River.csv')).status(),404)
 assert.equal((await p.request.get(base+'README.md')).status(),404)
-const has=async (s,l='#overview')=>assert((await p.innerText(l)).includes(s),s)
-await p.click('#map summary');await has('owner check on every request','#map');assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth));await p.click('#map summary')
-await has('£415.00'); await has('£70.00 more')
-assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
-await p.selectOption('#cat0','Dining');await has('Category review · 0')
-await p.fill('#amount','100');await p.click('#limit button');await has(' over')
-for(let index of [1,2,0]){
- await p.selectOption('#period',{index});await has(['2026-06-22','2026-06-01','2026-05-30'][index])
- // Every point must be visible within the wealth chart's viewBox, with full horizontal coverage.
+const has=async (s,l='#overview')=>{for(let i=0;i<25;i++){if((await p.innerText(l)).includes(s))return;await p.waitForTimeout(120)}assert.fail('"'+s+'" not found in '+l)}
+const fits=async()=>assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
+const pageText=l=>p.innerText(l)
+// System map still opens on a phone and the copy still carries the owner check.
+await p.click('#map summary');await has('owner check on every request','#map');await fits();await p.click('#map summary')
+// Financial overview: headline figures, period metrics and the weekly explanation.
+await has('£415.00');await has('£70.00 more')
+for(const t of ['Total net worth','Total cash','Outstanding debt','Income','Expenditure','Net savings','Savings rate','Weekly wealth change','Monthly wealth change'])await has(t)
+await has('£4,755.00');await has('£4,295.00');await has('£460.00');await has('75%')
+await fits()
+// Budget versus actual is a placeholder until a category budget is set.
+await has('No category budgets set yet','#charts')
+// Accounts: two operational synthetic feeds, three declared placeholders, business kept apart.
+for(const t of ['River · Daily','Hill · Saver','Credit card','Loan','Business current','SIMULATED PLACEHOLDER','Business cash'])await has(t,'#accounts')
+await has('— not connected','#accounts');await p.setViewportSize({width:1280,height:900});await has('£4,755.00','#accounts');await p.setViewportSize({width:380,height:850})
+// Reporting periods: five options, each with its own start date and a visible wealth trend.
+assert.equal(await p.locator('#period option').count(),5)
+assert.deepEqual(await p.locator('#period option').allInnerTexts(),['Week to date','Month to date','Rolling 30 days','Year to date','Lifetime'])
+for(const [index,start,net] of [[0,'2026-06-22','£415.00'],[1,'2026-06-01','£940.00'],[2,'2026-05-30','£940.00'],[3,'2026-01-01','£1,355.00'],[4,'2026-05-25','£1,355.00']]){
+ await p.selectOption('#period',{index});await has(start);if(net)await has(net)
  const points=await p.locator('#wealth polyline').evaluate(el=>Array.from(el.points,p=>[p.x,p.y]))
  assert(points.length>1&&points[0][0]===0&&points.at(-1)[0]===640)
  assert(points.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=640&&y>=0&&y<=110))
  assert(new Set(points.map(([,y])=>y)).size>1)
 }
+await p.selectOption('#period',{index:0})
+// Charts: three SVGs in the chart strip plus the category and budget panels, all inside their viewBox.
+assert((await p.locator('#charts svg').count())>=3)
+const geo=await p.locator('#charts svg').evaluateAll(list=>list.map(svg=>{
+ const vb=svg.getAttribute('viewBox').split(' ').map(Number)
+ return {vb,shapes:[...svg.querySelectorAll('polyline')].map(el=>Array.from(el.points,p=>[p.x,p.y])).flat().concat([...svg.querySelectorAll('rect')].map(r=>['x','y','width','height'].map(k=>Number(r.getAttribute(k))))
+ .flatMap(([x,y,w,h])=>[[x,y],[x+w,y+h]]))}
+}))
+for(const s of geo){assert.equal(s.vb.join(' '),'0 0 640 110');assert(s.shapes.length>1);assert(s.shapes.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=640&&y>=0&&y<=110),'chart geometry outside viewBox')}
+for(const t of ['Savings accumulation','Income versus expenditure','Debt reduction','Spending by category','Budget versus actual'])await has(t,'#charts')
+await has('Net worth over time','#wealth')
+await has('Weekly wealth change','#overview');await fits()
+// Development progress: register equality with ROADMAP.md, TASKS.md and CHANGELOG.md.
+const reg=require('../tools/register.cjs'),app=fs.readFileSync(path.join(__dirname,'../docs/assets/app.js'),'utf8')
+const live=reg.register()
+assert.deepStrictEqual(reg.embedded(app),live,'docs/assets/app.js register is stale: run npm run register')
+assert.equal(live.milestones.length,10);assert.equal(await p.innerText('#version'),live.version)
+assert.equal(await p.locator('#progress table').first().locator('tbody tr').count(),live.milestones.length)
+await has('M10','#progress');await has('Owner decisions outstanding','#progress')
+for(const b of live.blockers.filter(x=>x.state==='OPEN'))await has(b.id,'#progress')
+await has('OPERATIONAL · BROWSER DEMO','#progress');await has('SIMULATED PLACEHOLDER','#progress');await fits()
+// Uncategorised review:
+await has('Category review · 1','#import')
+await p.selectOption('#cat0','Dining');await has('Category review · 0','#import')
+// Budget management: category limits, over/under indicators and the budget-versus-actual chart.
+await p.fill('#lim0','50');await p.locator('#lim0').press('Enter');await has('OVER £278.00','#budget')
+await has('/ £50.00','#charts');await has('Groceries · over','#charts')
+await p.fill('#lim1','200');await p.locator('#lim1').press('Enter');await has('LEFT £76.00','#budget');await has('NO LIMIT','#budget')
+await has('Allocated to categories','#budget');await fits()
+// Manual budget and the monthly spending limit card.
+await p.fill('#amount','100');await p.click('#limit button');await has(' over')
 let pair=[]
 for(let id of ['sample','other']){
-let [d]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)])
-pair.push({name:d.suggestedFilename(),mimeType:'text/csv',buffer:fs.readFileSync(await d.path())})
+ let [d]=await Promise.all([p.waitForEvent('download'),p.click('#'+id)])
+ pair.push({name:d.suggestedFilename(),mimeType:'text/csv',buffer:fs.readFileSync(await d.path())})
 }
 let raw=pair[0].buffer.toString()
+// Each malformed pair is refused with a visible validation result and no state change.
 for(let [a,b,msg] of [['River','Unknown','source'],['2026-06-29','2026-06-28','Expected week'],['550.00','551.00','Closing balance'],['MOVE','Cash','Unmatched'],['29-1','29-0','Repeated']]){
-await p.setInputFiles('#files',[{name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from(raw.replace(a,b))},{name:'good.csv',mimeType:'text/csv',buffer:pair[1].buffer}])
-await p.locator('#status').filter({hasText:msg}).waitFor()
+ await p.setInputFiles('#files',[{name:'bad.csv',mimeType:'text/csv',buffer:Buffer.from(raw.replace(a,b))},{name:'good.csv',mimeType:'text/csv',buffer:pair[1].buffer}])
+ await p.locator('#status').filter({hasText:msg}).waitFor()
+ await has('fail','#checks');await has('Nothing imported','#status')
 }
-await p.setInputFiles('#files',pair);await p.click('#cancel');await has('10 reconciled','#history')
-await p.setInputFiles('#files',pair);await p.click('#confirm');await has('12 reconciled','#history');await has('2026-07-05');await has('£235.00 net'.replace('£','-£'))
+await has('10 reconciled','#history')
+// Import preview, validation results, reconciliation status and import history.
+await p.setInputFiles('#files',pair)
+await has('✓ Two CSV files selected','#checks');await has('opening balance matches the ledger','#checks')
+await has('Closing balance equals opening plus movements','#checks');await has('Matched MOVE transfer','#checks')
+await has('Duplicate check','#checks');await has('through 2026-07-05','#preview');await has('Confirm sources and import','#preview')
+await p.click('#cancel');await has('Import cancelled','#status');await has('10 reconciled','#history')
+await p.setInputFiles('#files',pair);await p.click('#confirm')
+await has('12 reconciled','#history');await has('2026-07-05');await has('-£235.00 net')
+await has('Statements reconciled','#recon');await has('RECONCILED','#recon');await has('Reconciled through','#recon')
+assert.equal(await p.locator('#recon tbody tr').count(),12)
+await has('Correct categories','#import');assert.equal(await p.locator('#import [id^=rule]').count(),5)
+// Duplicate detection: the same pair again is refused by the statement digest.
 await p.setInputFiles('#files',pair);await p.locator('#status').filter({hasText:'Duplicate'}).waitFor()
+await has('Duplicates blocked this session','#recon')
+{const m=(await p.innerText('#recon')).match(/Duplicates blocked this session\s*(\S+)/);assert(m&&m[1]==='2',JSON.stringify(m&&m[0]))}// one Repeated-week rejection during validation plus this duplicate
 assert.deepEqual(errors,[])
 assert.deepEqual(requests.sort(),[base,base+'assets/app.js',base+'assets/local.js',base+'assets/site.css'])
-await p.fill('#debt','750')
-await p.click('#owed button')
-await has('£750.00','#wealth')
+// Debt snapshot, backup, reload persistence, reset and restore.
+await p.fill('#debt','750');await p.click('#owed button');await has('£750.00','#wealth')
 let [backup]=await Promise.all([p.waitForEvent('download'),p.click('#backup')])
 let file={name:'demo.json',mimeType:'application/json',buffer:fs.readFileSync(await backup.path())}
 p.on('dialog',d=>d.accept())
 await p.reload()
-await has('12 reconciled','#history')
-await has('£750.00','#wealth')
-assert.equal(await p.inputValue('#amount'),'100')
-assert.equal(await p.inputValue('#rule0'),'Home')
+await has('12 reconciled','#history');await has('£750.00','#wealth')
+assert.equal(await p.inputValue('#amount'),'100');assert.equal(await p.inputValue('#rule0'),'Home')
+assert.equal(await p.inputValue('#lim0'),'50');assert.equal(await p.inputValue('#lim1'),'200')
 await Promise.all([p.waitForEvent('load'),p.click('#clear')])
-await has('10 reconciled','#history')
+await has('10 reconciled','#history');assert.equal(await p.inputValue('#lim0'),'')
 await p.setInputFiles('#restore',{...file,buffer:Buffer.from('{}')})
 await p.locator('#status').filter({hasText:'Invalid backup'}).waitFor()
 await has('10 reconciled','#history')
-await p.setInputFiles('#restore',file)
-await p.locator('#status').filter({hasText:'Backup restored'}).waitFor()
-await has('12 reconciled','#history')
-await has('£750.00','#wealth')
-await has('Category review · 0')
-await p.setViewportSize({width:1280,height:900})
-await p.reload()
-await has('12 reconciled','#history')
-await p.click('#map summary')
+// A tampered category limit (negative pennies, or a category outside the budget set) is refused and changes nothing.
+for(let caps of [{Groceries:-5},{Study:100}]){
+ let tampered={...JSON.parse(file.buffer.toString()),limits:caps}
+ await p.setInputFiles('#restore',{...file,buffer:Buffer.from(JSON.stringify(tampered))})
+ await p.locator('#status').filter({hasText:'Invalid backup'}).waitFor()
+ await has('10 reconciled','#history');assert.equal(await p.inputValue('#lim0'),'')
+}
+await p.setInputFiles('#restore',file);await p.locator('#status').filter({hasText:'Backup restored'}).waitFor()
+await has('12 reconciled','#history');await has('£750.00','#wealth');await has('Category review · 0','#import')
+assert.equal(await p.inputValue('#lim0'),'50')
+await p.setViewportSize({width:1280,height:900});await p.reload()
+await has('12 reconciled','#history');await fits()
+await p.click('#map summary');await fits()
 if(process.env.MAP_OUTPUT)await p.locator('#map').screenshot({path:process.env.MAP_OUTPUT})
-console.log('PASS · project path, isolation, generated fixtures, imports, review, budget, debt, persistence, reset, backup restore')
+console.log('PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register')
 }finally{server.close();await browser.close()}
 })()

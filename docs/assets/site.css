@@ -12,3 +12,29 @@ article{background:white;border-radius:20px;padding:24px;margin:10px 0;min-width
 .flow .stop{border-color:#c05050}.stop b{color:#a53636}
 
 article{box-shadow:0 4px 16px #183d3408}svg{display:block;width:100%;margin:12px 0}#saved{display:block}#restore{width:200px}form{margin-top:12px}button{margin:4px 0}
+
+/* v0.4.0 sections: navigation, metric tiles, tables, status tags, bars */
+.nav{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;background:#f3f5ef;padding:8px 0;margin-bottom:6px}
+.nav a{color:#163c36;text-decoration:none;background:white;border:1px solid #bbcfc6;border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.banner{background:#eaf5db;border-left:5px solid #268065;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:15px;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:12px 0}
+.tile{background:#f3f5ef;border-radius:14px;padding:12px;min-width:0}
+.tile span{display:block;font-size:13px;color:#3c6a5f}
+.tile b{display:block;font-size:21px;letter-spacing:-.5px;overflow-wrap:anywhere}
+.tag{display:inline-block;font-size:12px;letter-spacing:.4px;font-weight:700;border-radius:999px;padding:2px 9px;background:#e3efe8;color:#1d6650}
+.tag.sim{background:#fdeccf;color:#8a5a09}
+.tag.no{background:#f8dede;color:#9c3232}
+.tag.plan{background:#e6ebfa;color:#3754a2}
+.scroll{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-top:1px solid #e6ede7;vertical-align:top;overflow-wrap:anywhere}
+th{font-size:12px;letter-spacing:.5px;color:#3c6a5f;text-transform:uppercase;white-space:nowrap}
+td b{font-size:15px}
+.bar{height:10px;border-radius:999px;background:#e6ede7;overflow:hidden;margin:4px 0}
+.bar i{display:block;height:100%;background:#268065}
+.bar.over i{background:#c05050}
+.kv{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #e6ede7;padding:6px 0;overflow-wrap:anywhere}
+.kv b{font-size:15px;white-space:nowrap}
+h3{font-size:16px;margin:18px 0 6px}
+.hint{font-size:14px;color:#4a6f66}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
