@@ -3,6 +3,27 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.9.0 · 2026-12-27 · The hosted dashboard leads with "Upload latest financial statements"
+
+The operational dashboard (hosted Supabase Edge Function `pf`, private repository) now opens on the
+owner's real job: choose one or more CSV exports, **Check statements** writes nothing and shows a
+per-file summary (recognised layout, account, period, balances, outcome, flags, the one opening figure
+a card export with no running balance asks for), then **Confirm and save** registers any new account
+from the file's own evidence, imports what the ledger accepts and refreshes every figure. Accounts are
+remembered per export signature, duplicates and overlapping periods are reported rather than imported
+twice, and a file that cannot be read never blocks the others. Migration `0006_account_source` was
+applied to the live Supabase database and the function redeployed; the live page and `/api/intake/check`
+were re-verified (page `200` with the new action, signed-out check `401`). Still synthetic-only evidence:
+no real statement has been uploaded yet.
+
+Changed (public repository):
+- `docs/index.html`, `docs/assets/site.css`: the owner-dashboard banner is now the first thing on the
+  page and carries a primary **Open the owner dashboard →** button; the synthetic demonstration banner
+  follows. Still one labelled outbound link to the function URL, no cross-origin request, four
+  same-origin requests and the unchanged `default-src 'none'` CSP.
+- `HANDOVER.md`: hosted state updated (upload intake live, `0006` applied, auth user confirmed and a
+  live sign-in code request accepted by Supabase Auth; email delivery still the one unverified link).
+
 ## v0.8.0 · 2026-12-27 · Hosted dashboard live on Supabase (Edge Function `pf`) and linked from the Pages entry
 
 The private dashboard is hosted and reachable from any device:
