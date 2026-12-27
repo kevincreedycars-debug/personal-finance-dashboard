@@ -28,7 +28,10 @@ Changed (public repository):
   (hosted runtime suite included), the `pg` `SKIP` wording matched to the private suite's current
   message, the stale "`AGENTS.md` is an uncommitted owner edit without `npm run register`" note
   withdrawn, the private commit list extended with `0da7d98` and `e835bcb`, and §5 now shows the
-  clean-tree state plus the hosted URL. No code, figure, register object or blocker changed.
+  clean-tree state plus the hosted URL. §6 item 3 also now records the inspection finding that the
+  sign-in form imposes no length or pattern on the code (`#code` has no `maxlength`, the handler trims
+  and forwards it to Supabase Auth), so email delivery is the only unproven link. No code, figure,
+  register object or blocker changed.
 
 Verified against the live project (synthetic data only):
 - HTTP: `/functions/v1/pf` → 302 to `/functions/v1/pf/`; `/functions/v1/pf/` signed out → 302 to
