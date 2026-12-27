@@ -8,7 +8,7 @@ Demo track: the public synthetic shell in `docs/` was rebuilt in v0.4.0 (five re
 | --- | --- | --- | --- |
 | M1 | Development harness and baseline validation | **DONE** (2026-12-26) | — |
 | M2 | GitHub repository and synthetic dashboard deployment | **DONE** (2026-12-26) | M1 |
-| M3 | Private database and authenticated backend | **IN PROGRESS** (local build complete in the separate private repository; provisioning blocked on B-03) | M2 |
+| M3 | Private database and authenticated backend | **IN PROGRESS** (local build complete and the hosted runtime built and tested against a real PostgreSQL in the separate private repository; provisioning needs the owner's accounts — B-03) | M2 |
 | M4 | Bank statement import and reconciliation engine | PLANNED | M3 |
 | M5 | Transaction categorisation and budget engine | PLANNED | M4 |
 | M6 | Historical budget and net worth migration | PLANNED | M3, M5 |
@@ -69,7 +69,7 @@ Local build evidence (2026-12-26, synthetic data only; nothing hosted):
 | No raw rows in logs | MET | Log lines are method, path and status only, asserted by `tests/private.test.cjs` |
 | Public demo shell separate and public-safe | MET | `docs/` carries only synthetic demo code (v0.4.0, see `CHANGELOG.md`); no private file, statement or real figure is reachable from it; `tests/serve.cjs` still asserts exactly the six expected entries (`.nojekyll`, `index.html`, `assets/`, `assets/app.js`, `assets/local.js`, `assets/site.css`) and `npm test` asserts four same-origin requests and zero page errors |
 
-Remaining for M3 closure: B-03 owner decision (host, region, auth delivery, role of Google Sheets, owner allowlist identity), then hosting, secret manager, hosted migrations and a hosted restore drill. Design and steps: `SUPABASE.md` in the private repository.
+Remaining for M3 closure: the owner's accounts and keys (B-03; the choices are D1–D6 in `DEPLOY.md` §2 of the private repository), then hosting, the host's secrets, the live `pg` checks and the `pg_dump` half of the hosted restore drill. The hosted runtime those steps need is built and tested: `tests/hosted.test.cjs` drives the unchanged engine, store and routes over a real PostgreSQL (the five hosted migrations, RLS, emailed sign-in, an upload over the routes, superseding writes, a second instance reading the same rows, a backup restoring to the same figures, a failed commit writing nothing). Design: `SUPABASE.md`; runbook: `DEPLOY.md` — both in the private repository.
 
 Repository split (recorded 2026-12-26 with v0.4.0): the local M3 stack — `server/`, `db/`, `engine/`, `private/`, `tests/m3.test.cjs`, `tests/private.test.cjs`, `SUPABASE.md` — now lives in its own local repository, `d:\Personal Finance Private` (single commit `3ee637c`, clean tree, no remote), and the public `.gitignore` allowlists no private path. `AGENTS.md` §7 states the split: private code, data and configuration never enter this repository, and `docs/` stays synthetic. The M3 evidence rows in `HANDOVER.md` §3 were produced before the split; `npm run test:core` in the private repository re-runs the two suites behind them and passes. M3 stays IN PROGRESS until B-03 is answered and the hosted pieces exist. Nothing in the public `docs/` surface depends on the private code.
 

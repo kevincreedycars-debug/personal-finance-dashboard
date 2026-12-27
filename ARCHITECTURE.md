@@ -42,7 +42,7 @@ Locations: every row except the six M3 backend rows (`engine/`, `db/`, `server/`
 | Private auth | `db/auth.mjs` | BUILT locally (M3) | Owner allowlist, single-use hashed sign-in codes, sessions, CSRF tokens |
 | Private backup/restore | `db/backup.mjs` | BUILT locally (M3) | Owner-scoped JSON backup with SHA-256 and per-table counts; integrity-checked restore |
 | Private origin | `server/app.mjs`, `server/start.mjs`, `private/` | BUILT locally (M3) | Strict headers, session gate, CSRF on every write, redacted logging, sign-in and ledger UI |
-| Hosted Postgres + RLS | `db/migrations/supabase/` | PLANNED (blocked on B-03) | Same schema for PostgreSQL 15+ with row level security; see `SUPABASE.md` |
+| Hosted Postgres + RLS | `db/migrations/supabase/` | BUILT, NOT PROVISIONED (owner accounts needed — B-03) | Same schema for PostgreSQL 15+ with row level security, applied by the service on first start; the hosted runtime (`db/mirror.mjs`, `server/hosted.mjs`, `server/hosted-start.mjs`, `api/handler.mjs`, `server/mail.mjs`) runs the unchanged engine, store and routes over it; see `SUPABASE.md` and `DEPLOY.md` |
 | Hosted private backend | — | PLANNED (blocked on B-03) | Authenticated owner-only ledger on its own origin |
 | Synthetic bank exporters | app `sample()` | BUILT | River (signed) and Hill (debit/credit) layouts, structure validation only |
 
@@ -120,9 +120,11 @@ Executive Assistant  <-- DISCONNECTED; approved public-safe text only
 5. Session strategy and storage of the owner allowlist — recommended in §5.1.
 6. History/audit presentation for revisions and manual resolutions.
 
-### 5.1 Recommended private backend for M3 (awaiting owner decision, B-03)
+### 5.1 Recommended private backend for M3 (option A chosen by the owner 2026-12-27; accounts still to create)
 
-**Recommendation — option A: one owner-only Node 22 service on a separate private origin, with managed Postgres.**
+**Chosen — option A: one owner-only Node 22 service on a separate private origin, with managed Postgres (Supabase), and one-time codes emailed to the allowlisted owner address.** Implemented in the private repository as `db/mirror.mjs`, `server/hosted.mjs`, `server/hosted-start.mjs` (`npm start`) or `api/handler.mjs` on Vercel, `server/mail.mjs`, and `tests/hosted.test.cjs` (nine sections against a real PostgreSQL). One request loads the owner's rows into a throwaway in-memory copy of the same schema inside one transaction that holds an advisory lock, runs the unchanged synchronous store, writes the changed rows back and releases the reply only after the commit — so there is one implementation of every rule, not two. What is left is the owner's own accounts, keys and region: `DEPLOY.md` §2–§3 in the private repository.
+
+**Original recommendation text, kept for the record —**
 
 | Concern | Choice | Why |
 | --- | --- | --- |

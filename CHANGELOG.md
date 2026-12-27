@@ -3,6 +3,78 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.7.0 · 2026-12-27 · Hosted deployment runtime (Supabase PostgreSQL, emailed owner sign-in) and the Pages entry
+
+Owner direction recorded 2026-12-27: the local-only dashboard is not the final operating
+architecture; the owner requires a hosted dashboard reachable from any device without this PC. This
+release is the **runtime** for that deployment, built and tested against a real PostgreSQL in the
+private repository; **nothing is provisioned** — every cloud account, key and region is the owner's
+to create (`DEPLOY.md` §2 in the private repository). No real statement, balance, account number or
+credential has been read, entered or committed anywhere; no paid service was touched; the private
+repository still has no remote.
+
+Added (all in `d:\Personal Finance Private`):
+- `db/mirror.mjs` — hosted storage without a second implementation of any rule. One request loads
+  the owner's rows out of the Supabase tables into a throwaway in-memory SQLite copy of the same
+  schema, the unchanged `db/store.mjs` and `db/auth.mjs` run against it, and the rows that changed
+  are written back inside the transaction the load opened. Column types are read from
+  `information_schema` and `PRAGMA table_info` (never assumed); a mismatch fails closed; values
+  cross as text converted by kind, so the result does not depend on the driver's own parser.
+  Updates are applied before inserts because the store supersedes a row before inserting its
+  replacement and the hosted partial unique indexes depend on that order.
+- `server/hosted.mjs` — the hosted request cycle: advisory lock, load, run the unchanged handler
+  into a held reply, write the changes, commit, and only then release the reply; the one-time code
+  is emailed after the commit. `createHostedFromEnv` reads the environment, creates the `pg` pool,
+  applies the hosted migrations and provisions the allowlisted owner row. `pgConfig` strips any
+  `sslmode` from the connection string and lets `PF_PG_SSL` (`verify` default, `require`, `disable`)
+  and `PF_PG_CA` decide verification.
+- `server/hosted-start.mjs` (`npm start`), `api/handler.mjs` + `vercel.json` + `.vercelignore` —
+  the long-lived host entry and the Vercel serverless entry (every path rewritten to one function,
+  `private/**` included, a pre-parsed JSON body handed back to the handler as a stream).
+- `server/mail.mjs` — the one channel a sign-in code leaves by: Resend's send API over HTTPS, key
+  from the environment, code never logged, destination always the allowlisted address.
+- `tests/hosted.test.cjs` — nine sections against a real PostgreSQL (PGlite, PG 19 in process, with
+  the Supabase `auth`/role shim): the five hosted migrations, RLS on all 15 domain tables and both
+  integrity views; allowlisted sign-in by emailed code (no code in the response or a log, single
+  use, `__Host-` cookie flags); a synthetic Amex and bank export imported over the hosted routes
+  with the figures and the PostgreSQL rows checked; rules, categories, a superseding budget line and
+  a revised liability balance persisting; a second instance reading the same figures back; `/api/backup`
+  restoring to the same figures; a failed commit writing nothing and sending 500; a failed mail
+  being logged after the commit; what a hosted log line may carry. Reports `SKIP` when
+  `@electric-sql/pglite` is not installed.
+
+Changed:
+- `server/app.mjs` — `createPrivateHandler()` is the handler on its own (the hosted runtime drives
+  one request against its own working copy); `createPrivateServer()` wraps it for local mode, and
+  the `/api/code` route gains the `deliver` hook the hosted mailer uses. Local behaviour unchanged.
+- `db/store.mjs` `exportOwner` and `db/backup.mjs` — the JSON backup now carries `account_balance`
+  (manual balances) and `account.opening_known`; a document written before those existed still
+  restores (an absent `opening_known` reads as 1). Before this, restoring a backup would have turned
+  an unknown balance into £0.00 and dropped every manual balance.
+- `package.json` (private) — `pg` is the only dependency and is imported dynamically by the hosted
+  path only, so local mode and every suite still run with no install; new `start` and `test:hosted`
+  scripts.
+- `DEPLOY.md` (private) rewritten as the owner runbook: the six decisions that are the owner's
+  (D1–D6), the exact Vercel CLI and Render steps, the environment table, first-run checks, access
+  review, hosted backup and restore drill, troubleshooting.
+- `SUPABASE.md` (private) — the local-to-hosted table now describes what is implemented, and the
+  migration steps it used to list are what the service does on first start.
+- Private `.gitignore` allowlist extended for every new tracked file; `AGENTS.md` §1, §3 rule 8 and
+  11, §4 and §5 record the one dependency, the hosted invariants and the commands.
+
+Public (this repository):
+- `docs/index.html` and `docs/assets/app.js` — one clearly labelled "Owner dashboard" entry, hidden
+  until `PRIVATE_DASHBOARD` in `docs/assets/app.js` is set to the hosted https address. The Pages URL
+  is unchanged, the demo stays synthetic and still makes exactly four same-origin requests.
+- `TASKS.md`, `ROADMAP.md`, `HANDOVER.md`, `ARCHITECTURE.md`, `README.md` — owner direction, B-03
+  restated as owner account actions, M3 hosted build recorded, findings F-22 to F-25.
+- Register `0.7.0` (`npm run register`).
+
+Verified (2026-12-27): private `npm test` exit 0 — twelve suites, **47 PASS, 1 SKIP** (`pg` live
+half); public `npm test` exit 0. Not verified, because it needs the owner's accounts: a real
+Supabase project, the deployed host, mail delivery to a real address, and the `pg_dump` half of the
+restore drill.
+
 ## v0.6.0 · 2026-12-27 · Local operating mode (encrypted vault, one-click launcher) and statement recognition
 
 Private-repository change only: `docs/` differs solely by the register object `npm run register` rewrote (version `0.6.0`, validated `2026-12-27`), so the published synthetic demo is behaviourally identical to the `0.5.0` build. No real statement, balance, account number or passphrase has been read, entered or committed anywhere; the private repository still has no remote; nothing is hosted (B-03 remains open and is no longer needed for daily use).
