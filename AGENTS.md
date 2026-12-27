@@ -81,6 +81,6 @@ npm test                  # everything above plus the shared reference-fixture c
 | Repository | Path | Holds | Remote |
 | --- | --- | --- | --- |
 | Public | `d:\Personal Finance Dashboard` | `docs/` (synthetic demo), governance docs, `tests/test.cjs` + `tests/serve.cjs` + `tests/reference.json`, `tools/register.cjs`, `package.json` | `kevincreedycars-debug/personal-finance-dashboard`, branch `main`, published from `/docs` |
-| Private | `d:\Personal Finance Private` | `engine/`, `db/` (incl. `db/pg.mjs`), `server/`, `private/`, private tests + `tests/reference.json`, `tools/backup-repo.cjs`, `SUPABASE.md`, `DEPLOY.md`, `BACKUP.md` | local only; no remote is created without owner approval |
+| Private | `d:\Personal Finance Private` | `engine/` (incl. `recognize.mjs`), `db/` (incl. `db/pg.mjs`, `db/vault.mjs`), `server/`, `private/`, private tests + `tests/reference.json`, `tools/backup-repo.cjs`, `tools/launch.ps1`, `Personal Finance.cmd`, its own `AGENTS.md`, `SUPABASE.md`, `DEPLOY.md`, `BACKUP.md` | local only; no remote is created without owner approval |
 
 Rules: never copy private code, data, credentials or configuration into the public repository; never push the private repository to the public remote; `docs/` stays synthetic forever. `docs/assets/app.js` in the public shell is a self-contained browser demo; `engine/` in the private repository is the authoritative implementation and its suites pin the same golden figures.
