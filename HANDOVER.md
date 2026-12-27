@@ -151,7 +151,7 @@ Reliability note: the first-run private screen is empty on purpose — `rows 0, 
 ```powershell
 cd 'd:\Personal Finance Dashboard'   # public repository: synthetic demo + governance
 node --version      # expect v22.x
-git status -sb      # clean; HEAD is the last published commit (v0.9.0)
+git status -sb      # clean; HEAD is the last published commit (v0.10.0)
 npm run register    # after any edit to ROADMAP.md, TASKS.md §1 or the CHANGELOG heading
 npm test            # PASS - reference fixture self-check; reference engine parity skipped
                     #   (engine/ lives in the private repository); project path, isolation,
@@ -164,22 +164,24 @@ gh auth status      # expect kevincreedycars-debug active
 ```powershell
 cd 'd:\Personal Finance Private'     # private repository: engine, database, vault, launcher, private origin
 git status -sb      # HEAD is the last private commit, no remote
-npm test            # thirteen suites: m3, private origin, m4, ingest, real adapters, upload flow, intake, m5,
-                    #   reference, pg adapter, backup, local mode, hosted runtime; pg live half SKIP
+npm test            # fifteen suites: m3, private origin, hosted auth, m4, ingest, real adapters, upload flow,
+                    #   intake, history, m5, reference, pg adapter, hosted runtime, backup, local mode;
+                    #   61 PASS + 1 SKIP (the pg live half; it passes with PF_PG_URL through the credential runner)
 npm run test:local  # local mode (vault, launcher, backup drill) + upload flow only
 $env:PF_BACKUP_PASSPHRASE='<at least 12 characters>'; npm run backup -- --with-data   # includes var/vault.pfdb
 .\Personal Finance.cmd   # one-click local mode: passphrase prompt, loopback server, browser; see BACKUP.md §5
 ```
 
-Live site: https://kevincreedycars-debug.github.io/personal-finance-dashboard/ · repository: https://github.com/kevincreedycars-debug/personal-finance-dashboard · hosted owner dashboard (empty ledger, Supabase Auth code sign-in): https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/
+Live site: https://kevincreedycars-debug.github.io/personal-finance-dashboard/ · repository: https://github.com/kevincreedycars-debug/personal-finance-dashboard · hosted owner dashboard (ledger empty until the first upload; owner password sign-in with an emailed one-time code as fallback; both historical spreadsheets imported): https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/
 
 Then read `AGENTS.md` for the operating rules, `TASKS.md` for open work and blockers, and `ROADMAP.md` for the current milestone's acceptance criteria. Update this file at the end of every milestone.
 
 ## 6. Recommended next action
 
-1. Use the hosted dashboard: open https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/ (the Pages page's **Open the owner dashboard →** button leads there), sign in with the emailed code, choose your CSV exports together and press **Check statements** — a per-file summary shows the recognised layout, account, period, balances, outcome and flags, asks once for the opening balance of a card export that has none, and writes nothing. Press **Confirm and save** to register the accounts the files named, import what the ledger accepts and refresh every figure; the accounts are remembered from then on. The local launcher (`Personal Finance.cmd`) runs the same page against the encrypted vault when you want it offline; the manual account forms and hand-declared profiles are under the `details` panels for PDFs or unnamed layouts.
-2. Report anything the first real export does not read as expected (the refusal message verbatim, no amounts): that is the confirmation B-04 asks for, and it is what would move M4 out of PLANNED. If a layout differs, add a named layout to `engine/recognize.mjs` and a synthetic fixture to `tests/upload-flow.test.cjs` in the same change.
-3. **Sign in to the hosted dashboard once and confirm the code email arrives.** Open `https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/`, enter the owner address that is on the allowlist, and check the mailbox. A live code request for the allowlisted address was accepted by Supabase Auth on 2026-12-27 (`/auth/v1/otp` answered `200`) and the admin API confirms the owner's auth user exists, email-confirmed, with the email provider enabled; that the email then lands in the mailbox is the one link in the hosted chain that has not been exercised: the code route, the allowlist refusal and the code exchange are proven with admin-issued codes, but the emailed delivery is not. If no mail arrives, fix the Supabase Auth email settings (custom SMTP or the built-in sender, and the email template must show the `{{ .Token }}` code rather than a link); the code length is not a factor — the sign-in form puts no `maxlength` or pattern on the field and the function trims whatever arrived and forwards it to Supabase Auth — and then run the hosted checks in `DEPLOY.md` §10 of the private repository: take a `--with-data` backup, run the `pg_dump` restore rehearsal, and close M3. After any change to the function, redeploy with `run-with-finance-credentials.ps1 -Command node -Arguments tools\deploy-edge.cjs` from the private repository.
-4. Keep the encrypted backup habit: `npm run backup -- --with-data` with `PF_BACKUP_PASSPHRASE` set, archive kept off this machine, newest three retained (`BACKUP.md` §6).
+1. **Set the owner password and sign in.** Open https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/ (the Pages page's **Open the owner dashboard →** button leads there). In **Set or change your password** enter the owner address, a one-time code and a password of at least 10 characters, then sign in with email and password. The code comes from **Send one-time code** (emailed by Supabase Auth) or from the operator's one-time setup code (`tools/set-owner-password.cjs` in the private repository: 30 minutes, single use, five attempts) when mail is slow. Changing the password signs out every browser; **Sign out everywhere** revokes every live session.
+2. **Upload the first real statements.** Press **Upload latest financial statements**, choose the exports together (the Amex `activity (N).csv` and the bank export (its filename carries the account number) are both recognised already) and press **Check statements**: the Amex activity export asks once for the card's opening balance on the day before its first row (it carries no running balance); the bank export reads its own opening from its running balance. Read the summary, then **Confirm and save**. Overlapping exports are trimmed at transaction level — already-imported rows are left out and counted, only the new days are written. Report any refusal verbatim (no amounts) so the layout can be pinned with a synthetic fixture.
+3. The two historical spreadsheets are imported already (NW: 24 months + 38 weeks, 5 placeholder weeks skipped; Farnborough Budget: 59 items, 7 of 7 stated totals tie). Press **Import historical spreadsheets** again whenever the sheets grow: a re-import adds new rows and refuses a changed figure. The household items are shown apart from the personal figures, and the NW sheet's own net worth (Current + Savings + Mortgage) keeps its residual against cash less debt instead of being corrected.
+4. Optional owner decisions: a Supabase **custom domain** if the `Text/Html` page-serving workaround is ever closed (`DEPLOY.md` §10.5 in the private repository); the `pg_dump` restore drill on a machine with PostgreSQL client tools; the n8n scope question.
+5. Keep the encrypted backup habit: `npm run backup -- --with-data` with `PF_BACKUP_PASSPHRASE` set, archive kept off this machine, newest three retained (`BACKUP.md` §6).
 
 Pushing this repository's `main` republishes the public synthetic site; the private repository must never be pushed to that remote, and no real statement, balance or passphrase may enter either repository.

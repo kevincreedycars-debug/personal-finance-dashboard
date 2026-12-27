@@ -6,7 +6,7 @@
 <header class=top><b>◒　PERSONAL FINANCE</b><small>Synthetic GBP only · v<span id=version>—</span></small></header>
 <nav class=nav aria-label="Sections"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#charts">Charts</a><a href="#import">Import</a><a href="#budget">Budget</a><a href="#progress">Progress</a><a href="#data">Data</a><a href="#map">System map</a></nav>
 <header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
-<p class="banner primary" id=private-entry hidden><b>Your real dashboard is hosted separately.</b> <a class=cta id=private-link rel=noopener>Open the owner dashboard →</a> Sign in with the one-time code emailed to you, upload your bank and card statements, and your real figures update. This page stays a synthetic demonstration — nothing real is entered here.</p>
+<p class="banner primary" id=private-entry hidden><b>Your real dashboard is hosted separately.</b> <a class=cta id=private-link rel=noopener>Open the owner dashboard →</a> Sign in with your owner password (set once with a one-time code), upload your bank and card statements, and your real figures update. This page stays a synthetic demonstration — nothing real is entered here.</p>
 <p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs on this page.</p>
 <small id=saved role=status></small>
 <div id=overview></div>
@@ -44,7 +44,7 @@
 <span>↓ Source columns</span>
 <div class=work><b>IN PROGRESS</b>Generic import engine<br><small>Adapters, dedupe and reconciliation written and tested on synthetic files</small></div>
 <span>↓ Normalised rows through checks 02–03</span>
-<div class=work><b>IN PROGRESS</b>Sign-in → owner check on every request<br><small>Hosted owner-only on Supabase · emailed one-time code</small></div><span>↓ Authorised entries only</span><div class=work><b>IN PROGRESS</b>Private ledger + database transaction<br><small>Supabase PostgreSQL hosted · encrypted vault locally</small></div>
+<div class=work><b>IN PROGRESS</b>Sign-in → owner check on every request<br><small>Hosted owner-only on Supabase · owner password, one-time code fallback</small></div><span>↓ Authorised entries only</span><div class=work><b>IN PROGRESS</b>Private ledger + database transaction<br><small>Supabase PostgreSQL hosted · encrypted vault locally</small></div>
 <span>↓ Reconciled totals + approved budget mapping</span>
 <div class=work><b>LIVE</b>Hosted private dashboard with history<br><small>Owner-only, its own origin · the "Owner dashboard" link opens it</small></div>
 </div>

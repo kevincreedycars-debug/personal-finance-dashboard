@@ -3,6 +3,45 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.10.0 · 2026-12-27 · Owner password sign-in, historical spreadsheets imported, overlap trimming, reports
+
+The hosted dashboard (Supabase Edge Function `pf`, private repository) is now usable end to end by the
+owner in Chrome: **sign in with email and password** (Supabase Auth decides; an emailed one-time code
+remains the fallback and the way to set the password), the session persists between visits (7 days idle
+sliding, 30 days absolute, `__Host-pf_session; HttpOnly; Secure; SameSite=Lax`), **Sign out everywhere**
+revokes every browser, and changing the password revokes every live session. GoTrue sign-up is disabled
+and its password minimum raised to 10. The two historical Google Sheets are imported read-only into the
+new `history_*` tables (migration `0007`): the **NW** tab as 24 monthly and 38 weekly net-worth rows (the
+sheet's own Net Worth is Current + Savings + Mortgage; the 36 weeks whose stated net worth differs from
+cash less debt keep the difference in a residual column rather than being "corrected"), and the
+**Farnborough Budget** tab as 59 household budget items in 8 sections whose 7 stated totals all equal
+their own items. Neither original is ever written to. The upload path now reads the owner's two real
+export shapes: the American Express `activity` export (exact header `Date, Description, Card Member,
+Account #, Amount`, charges positive so figures are inverted, one liability account proposed) and the
+main bank export (debit/credit/running balance, newest-first rows, amounts under a pound written `.50`,
+account number read from its own column), and **overlapping exports are trimmed at transaction level**:
+rows already imported are left out and counted, only the new days become the next statement, the file's
+own running balance proves the boundary, and a file wholly inside the imported period is skipped with its
+reason. `/api/state` gained named reporting windows (selected period, WTD, MTD, YTD, lifetime), spending
+by category, budget versus actual, the latest import date per account and an explicit list of missing or
+incomplete data; the dashboard renders them and keeps personal figures apart from the household sheet.
+
+Live on 2026-12-27: function redeployed; **found and fixed a live blocker** — Supabase's edge gateway
+rewrites `text/html` responses from Edge Functions on the shared `*.supabase.co` domain to `text/plain`,
+so the hosted pages had been arriving as source text; the pages are now served as `Text/Html; charset=utf-8`
+(media types are case-insensitive; Chrome renders them as `text/html` with scripts, styles and our CSP
+intact) and are also well-formed XHTML — `DEPLOY.md` §10.5 in the private repository records the finding
+and the durable alternatives (custom domain). Verified in Chromium: page renders, forms present, refusal
+paths reach the server. Live `pg` checks passed against the project; the JSON backup restore drill passed.
+Still unproven end to end: the owner's own first sign-in (the password is theirs to set) and email
+delivery of the one-time code; `pg_dump` restore needs PostgreSQL client tools.
+
+Changed (public repository):
+- `docs/index.html`: the owner-dashboard banner says to sign in with the owner password (set once with a
+  one-time code); the architecture flow names the password with the one-time code as fallback. Still one
+  labelled outbound link, four same-origin requests and the unchanged `default-src 'none'` CSP.
+- `HANDOVER.md`: hosted state, suite counts (private: fifteen suites, 61 PASS + 1 SKIP) and next actions.
+
 ## v0.9.0 · 2026-12-27 · The hosted dashboard leads with "Upload latest financial statements"
 
 The operational dashboard (hosted Supabase Edge Function `pf`, private repository) now opens on the
