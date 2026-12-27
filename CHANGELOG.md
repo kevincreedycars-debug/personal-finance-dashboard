@@ -3,6 +3,45 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.8.0 · 2026-12-27 · Hosted dashboard live on Supabase (Edge Function `pf`) and linked from the Pages entry
+
+The private dashboard is hosted and reachable from any device:
+`https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/` (Supabase project `ykqwbtfcvvnzfyrvctsc`,
+Edge Function `pf`). Supabase Auth is the sign-in authority — the owner requests the emailed
+one-time code, `/api/session` verifies it and issues the private session cookie and CSRF token — and
+the unchanged engine, store, routes and private UI run inside the function over Supabase PostgreSQL.
+The dashboard pages and assets are bundled into the function by `tools/deploy-edge.cjs`. The
+production ledger is **empty**: the synthetic end-to-end run was purged afterwards and every
+append-only trigger re-enabled. No real statement, balance, account number or credential was entered.
+
+Changed (public repository):
+- `docs/assets/app.js`: `PRIVATE_DASHBOARD` now carries the live address, so the public page shows
+  its labelled "Owner dashboard" link. It is a top-level navigation only — nothing on the public page
+  calls the private origin's API, so no cross-origin cookie is involved and the four same-origin
+  requests are unchanged.
+- `docs/index.html`: the system map now says the sign-in, owner check, private ledger and hosted
+  dashboard are live; no other demo copy, figure or behaviour changed.
+- `TASKS.md` (B-03 cleared, M3-P6/P8/P9 updated, new M3-P10, findings F-27…F-30), `ROADMAP.md` (M3
+  status and evidence rows), `ARCHITECTURE.md` (hosted rows), `HANDOVER.md` — hosted state recorded.
+
+Verified against the live project (synthetic data only):
+- HTTP: `/functions/v1/pf` → 302 to `/functions/v1/pf/`; `/functions/v1/pf/` signed out → 302 to
+  `sign-in`; `/sign-in`, `/assets/app.js`, `/assets/site.css` → 200; `/api/state` with no session →
+  401; a direct anon REST read of `owner` → 401.
+- Session: `/api/code` → 200 for the allowlisted owner address and 400 for any other; `/api/session`
+  → 200 with session cookie and CSRF token; `/api/state` → 200; `/api/logout` → 403 without CSRF and
+  200 with it; `/api/state` → 401 afterwards.
+- Ledger: two accounts registered; `AMEX/CSV` (3 rows, opening 0, closing −6114) and `BANK/CSV`
+  (opening 100000, closing 228886) recognised, previewed with nothing written, imported once and
+  refused on a second identical import; cash `£2,227.72`, integrity `true`, coverage complete;
+  `/api/backup` → 200, format `pf-private-backup/1`, 2 accounts / 2 statements / 6 transactions.
+- Cleanup: all synthetic rows deleted, append-only triggers re-enabled and counted (`0` disabled),
+  `/api/state` confirms accounts 0, statements 0, cash 0.
+
+Not verified: delivery of the sign-in code by Supabase Auth email (the code route, its acceptance
+and the allowlist are proven; the mailbox is not), the live `pg_dump` restore drill, and any real
+statement — M4 stays PLANNED and B-04 stays open.
+
 ## v0.7.0 · 2026-12-27 · Hosted deployment runtime (Supabase PostgreSQL, emailed owner sign-in) and the Pages entry
 
 Owner direction recorded 2026-12-27: the local-only dashboard is not the final operating

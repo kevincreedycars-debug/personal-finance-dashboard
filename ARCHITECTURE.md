@@ -42,8 +42,8 @@ Locations: every row except the six M3 backend rows (`engine/`, `db/`, `server/`
 | Private auth | `db/auth.mjs` | BUILT locally (M3) | Owner allowlist, single-use hashed sign-in codes, sessions, CSRF tokens |
 | Private backup/restore | `db/backup.mjs` | BUILT locally (M3) | Owner-scoped JSON backup with SHA-256 and per-table counts; integrity-checked restore |
 | Private origin | `server/app.mjs`, `server/start.mjs`, `private/` | BUILT locally (M3) | Strict headers, session gate, CSRF on every write, redacted logging, sign-in and ledger UI |
-| Hosted Postgres + RLS | `db/migrations/supabase/` | BUILT, NOT PROVISIONED (owner accounts needed — B-03) | Same schema for PostgreSQL 15+ with row level security, applied by the service on first start; the hosted runtime (`db/mirror.mjs`, `server/hosted.mjs`, `server/hosted-start.mjs`, `api/handler.mjs`, `server/mail.mjs`) runs the unchanged engine, store and routes over it; see `SUPABASE.md` and `DEPLOY.md` |
-| Hosted private backend | — | PLANNED (blocked on B-03) | Authenticated owner-only ledger on its own origin |
+| Hosted Postgres + RLS | `db/migrations/supabase/` | LIVE (2026-12-27) | Same schema for PostgreSQL 15+ with row level security, applied by the service on first start; the hosted runtime (`db/mirror.mjs`, `server/hosted.mjs`, `server/hosted-start.mjs`, `api/handler.mjs`, `server/mail.mjs`) runs the unchanged engine, store and routes over it; see `SUPABASE.md` and `DEPLOY.md` |
+| Hosted private backend | `hosted/edge/index.ts`, `tools/deploy-edge.cjs` (private repository) | LIVE (2026-12-27) | Supabase Edge Function `pf` at `https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/`: the same engine, store, routes and pages, Supabase Auth (emailed one-time code) as the sign-in authority, SQLite in the mirror supplied by `sql.js` WebAssembly, page files and migrations bundled at deploy time; the production ledger is empty |
 | Synthetic bank exporters | app `sample()` | BUILT | River (signed) and Hill (debit/credit) layouts, structure validation only |
 
 ## 2. Deterministic engine contracts (as built)
