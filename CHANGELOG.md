@@ -23,6 +23,12 @@ Changed (public repository):
   dashboard are live; no other demo copy, figure or behaviour changed.
 - `TASKS.md` (B-03 cleared, M3-P6/P8/P9 updated, new M3-P10, findings F-27…F-30), `ROADMAP.md` (M3
   status and evidence rows), `ARCHITECTURE.md` (hosted rows), `HANDOVER.md` — hosted state recorded.
+- `HANDOVER.md` correction pass after the publish: the tracked-file count recounted against
+  `git ls-files` (21 files, §2 said 22), the private suite count in §1 and §5 now twelve suites
+  (hosted runtime suite included), the `pg` `SKIP` wording matched to the private suite's current
+  message, the stale "`AGENTS.md` is an uncommitted owner edit without `npm run register`" note
+  withdrawn, the private commit list extended with `0da7d98` and `e835bcb`, and §5 now shows the
+  clean-tree state plus the hosted URL. No code, figure, register object or blocker changed.
 
 Verified against the live project (synthetic data only):
 - HTTP: `/functions/v1/pf` → 302 to `/functions/v1/pf/`; `/functions/v1/pf/` signed out → 302 to
