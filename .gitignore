@@ -20,5 +20,7 @@
 !/tests/
 !/tests/test.cjs
 !/tests/serve.cjs
+!/tests/reference.json
+!/tests/reference.test.cjs
 !/tools/
 !/tools/register.cjs

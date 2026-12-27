@@ -1,4 +1,6 @@
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path');
+require('./reference.test.cjs');// F-16 shared fixture self-check (engine parity runs in the private repository)
+
 (async()=>{
 const server=require('./serve.cjs')
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -39,6 +41,20 @@ for(const [index,start,net] of [[0,'2026-06-22','£415.00'],[1,'2026-06-01','£9
  assert(new Set(points.map(([,y])=>y)).size>1)
 }
 await p.selectOption('#period',{index:0})
+// Engine parity (F-16): tests/reference.json pins the demo figures the private engine must also
+// reproduce, and the browser demo is compared to it figure by figure in the pristine demo state.
+{const ref=require('./reference.json')
+const got=await p.evaluate(()=>{const t=end(),w=stats(date(t,-6),t),prev=stats(date(t,-13),date(t,-7))
+ const st=(from,to)=>{const s=stats(from,to);return {income:s.income,spend:s.spend,net:s.net,groups:s.groups}}
+ return {ledger:ledger.map(s=>({key:s.key,i:s.i,from:s.from,to:s.to,open:s.open,close:s.close,rows:s.rows})),budgetPennies:budget,debts,
+  totals:{end:t,statements:ledger.length,rows:all().length,opening:[ledger.find(s=>s.i===0).open,ledger.find(s=>s.i===1).open],closing:[balance(0),balance(1)],cashPennies:balance(0)+balance(1),owedPennies:debtAt(t),netWorthPennies:balance(0)+balance(1)-debtAt(t)},
+  periods:PERIODS.map((name,index)=>({index,name,start:periodStart(index,t),end:t,...st(periodStart(index,t),t)})),
+  week:{from:date(t,-6),to:t,...st(date(t,-6),t)},previousWeek:{from:date(t,-13),to:date(t,-7),...st(date(t,-13),date(t,-7))},
+  deltaPennies:w.net-prev.net,drivers:[['Income',w.income-prev.income],...cats.map(c=>[c,(prev.groups[c]||0)-(w.groups[c]||0)])].filter(x=>x[1]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])),
+  mtdSpendPennies:stats(monthStart(t),t).spend}})
+assert.deepStrictEqual(Object.keys(got).sort(),Object.keys(ref).filter(k=>!['format','fixture','synthetic'].includes(k)).sort(),'reference.json figure list')
+for(const k of Object.keys(got))assert.deepStrictEqual(got[k],ref[k],'browser demo diverges from tests/reference.json · '+k)}
+
 // Charts: three SVGs in the chart strip plus the category and budget panels, all inside their viewBox.
 assert((await p.locator('#charts svg').count())>=3)
 const geo=await p.locator('#charts svg').evaluateAll(list=>list.map(svg=>{

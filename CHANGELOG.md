@@ -3,6 +3,53 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.5.0 · 2026-12-27 · Owner-ready import path in the private repository (csv/2, drafter, accounts, preview)
+
+Private-repository change only: `docs/` differs solely by the register object `npm run register` rewrote (version `0.5.0`, validated `2026-12-27`), so the published synthetic demo is behaviourally identical to the `0.4.1` build. Nothing here is hosted, no real statement, balance or account number has been read or entered, and the private repository still has no remote.
+
+Added (all in `d:\Personal Finance Private`, uncommitted pending the owner's commit gate):
+- `engine/adapters.mjs` — a third declared layout `csv/2` for a real export of any registered account over any date range, with a running-balance walk per account; `detectCsvColumns` and `draftCsvProfile` propose a profile from a file and name every decision in `notes`, refusing anything ambiguous instead of guessing.
+- `engine/profiles.mjs` — `invertAmount` (a card export whose positive figure means money spent; applied to the stated balance too, so the walk still ties) and `filterColumn`/`filterValue` (one account inside a multi-account export; rows for other accounts are counted in `filtered`, never merged).
+- `engine/reconcile.mjs` — `unmatchedTransfers`: a Transfer row with no equal and opposite row in another account within 3 days is named for review, never netted.
+- `db/migrations/sqlite/0004_description.sql` and `db/migrations/supabase/0004_description.sql` — description `CHECK` raised to 200 characters, matching `LIMITS.description`.
+- `db/store.mjs` — account registry (`addAccount`, `listAccounts`, `accountCoverage`), owner-scoped review queue (`openReview`, `openReviewItems`, `resolveReviewItem`), `candidateFromParsed` accepting any registered account key.
+- `server/app.mjs` — `POST /api/account`, `POST /api/import/preview` (the same reading and plan as the import, written nowhere), `POST /api/profile/draft`; `/api/state` computes cash from the registered accounts and hands the page `periods`, `categories`, `accounts` and `coverage`.
+- `tests/real-adapters.test.cjs` — ten sections over synthetic fixtures: drafting and refusing `csv/2`, debit/credit exports and the balance walk, unmatched transfers, the account registry, chained statements with gap and opening refusals, the review queue, the trend anchored on the owner's own cash, and the account, draft, preview and import routes over HTTP.
+- `private/index.html`, `private/assets/app.js`, `private/assets/site.css` — Accounts article and table, coverage line, and the draft → preview → import flow showing the profile's decisions, accepted/skipped/refused outcome with reason, reviews, unmatched transfers and the rows, all before anything is written; the synthetic demo pair moved last and marked as the only place a demo file is accepted.
+
+Changed:
+- `engine/model.mjs`, `engine/report.mjs` — `ledgerAccountKey`, `balanceOf`, and `totalBalance` covering every account key in the ledger rather than the prototype's two indices.
+- `engine/trend.mjs` — `debtAt` returns `0` when no balance was recorded; `netWorthTrend` accepts the caller's `closing` figure.
+- `LIMITS.description` 60 → 200 and the `tests/ingest.test.cjs`, `tests/m3.test.cjs`, `tests/m5.test.cjs`, `tests/pg.test.cjs` boundaries pinned to it.
+- Private `HANDOVER.md`, `README.md`, `DEPLOY.md` and `SUPABASE.md` — the new files, the four hosted migrations in order, and nine suites.
+
+Fixed:
+- An owner with no demo seed saw cash `£3,400.00` and net worth `NaN`: cash is now the sum of the registered accounts (each at its latest closing balance or at the opening the owner declared), net wealth is walked back from that same figure, and an owner with nothing registered sees `£0.00` with a coverage line that says no account is registered rather than claiming completeness.
+
+Verified:
+- `d:\Personal Finance Private`, `npm test` → exit 0; nine suites pass and `tests/pg.test.cjs` ends `SKIP · pg live checks (PF_PG_URL is not set; blocker B-03)`. New suite: ten `PASS` lines, last one `PASS · real-layout adapters, registry and routes`.
+- Browser check of the private page (Chromium from this repository's Playwright, scratch script outside both repositories, in-memory database on a loopback port closed at the end) → exit 0, no page errors: register `Amex/Platinum` → draft from a synthetic card CSV → preview → import → re-preview reports `skipped (duplicate_file)`; cash `-£57.94`, coverage complete to `2026-07-28`, net wealth `-£57.94` opening `£0.00`, no `NaN`.
+- This repository, `npm run register` then `npm test` → exit 0, `PASS · …progress register` with the register object at version `0.5.0`.
+
+## v0.4.1 · 2026-12-26 · Shared reference fixture closes F-16
+
+Test-and-documentation change only: no application behaviour changed, and `docs/` differs only by the register object `npm run register` rewrites from these documents.
+
+Added:
+- `tests/reference.json` — one synthetic five-week demo ledger (10 statements, 31 rows) with every figure the dashboard derives from it: totals, the five reporting periods with start dates and nets, week-over-week deltas and drivers, month-to-date spend and budget status. It is byte-identical to `tests/reference.json` in the private repository (SHA-256 `040C41AEB0A83EA981346046573731F91D5B90CED6CC89B144C8DFAA74DC8F95`).
+- `tests/reference.test.cjs` — self-check that recomputes the fixture's arithmetic from its own rows, plus an engine-parity half that runs only where `engine/` exists (the private repository). Byte-identical in both repositories (SHA-256 `296A25FB9B50302DA160394A1851308E6469FA708CDBB8708A8DFEA352A48978`).
+
+Changed:
+- `tests/test.cjs` — line 2 requires `./reference.test.cjs`, and a new block compares the live demo against every figure in the fixture (totals, five periods, deltas and drivers, month-to-date spend, budget status), so the browser shell and the private engine are pinned to one file instead of two sets of constants.
+- `.gitignore` — two `!` lines for the new test files; deny-by-default preserved, `docs/` untouched.
+- `TASKS.md` — F-16 closed by the shared fixture, F-15 updated (the private suites now exist); `ROADMAP.md` M4/M5 notes point at the private suites; `HANDOVER.md` §3 and §4 updated; `README.md` browser-test paragraph names the fixture.
+- `docs/assets/app.js` — register object only (`npm run register`; version `0.4.1`, validated `2026-12-26`).
+
+Verified:
+- `npm test` → `PASS · reference fixture self-check`, `PASS · reference engine parity skipped (engine/ lives in the private repository; tests/test.cjs compares the browser against this fixture)`, `PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register`.
+- `Get-FileHash` on both copies of `tests/reference.json` and `tests/reference.test.cjs`: identical digests.
+- Private repository, same day (not published): `npm test` passes all seven suites — m3, private origin, m4 imports, m5 budget, reference fixture, pg adapter and the encrypted local backup tool; the pg suite ends `SKIP · pg live checks (PF_PG_URL is not set; blocker B-03)`. New there: `db/migrations/supabase/0003_revisions.sql`, `db/pg.mjs`, `tools/backup-repo.cjs`, `BACKUP.md` and the suites that cover them.
+
 ## v0.4.0 · 2026-12-26 · Public demo dashboard rebuild and progress register
 
 Synthetic-only work on the published surface (`docs/`), the register tool, the regression suite and the documents. No milestone state changed here: M4 and M5 stayed PLANNED in this release because their acceptance criteria target the private ledger. Committed and published to the live site on 2026-12-26; the commit, the Pages build and the post-publish verification are recorded in `HANDOVER.md` §3.

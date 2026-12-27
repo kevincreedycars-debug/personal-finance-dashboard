@@ -80,12 +80,18 @@ Depends on: M3. Blocked on: owner supplying approved redacted exports with openi
 
 Acceptance criteria: one versioned adapter per confirmed layout built on a quoted-CSV reader; identical normalised output shape; file digest, account UUID, period end and revision history recorded; accounts verified against the owner-controlled registry; tests for missing dates, corrected exports, sign conventions and overlapping weeks; unmatched transfers, duplicate fingerprints, refunds and ambiguous rows queued for manual resolution; never deduplicate on date and amount alone; a second identical import adds zero rows with no manual cleanup; import is reversible.
 
+Local state (2026-12-26, private repository, synthetic fixtures only): the engine half is built — a quoted-CSV reader, versioned adapters, statement revisions with supersede/withdraw, digest and revision history, and `tests/m4.test.cjs` passing (`PASS · m4 quoted CSV, adapters, reconciliation, import planning, corrections, withdrawal, backup`). The milestone stays **PLANNED** because the criterion is one adapter per *confirmed* layout: no approved redacted export exists yet (B-04), so nothing here has been checked against a real statement shape.
+
+Local state (2026-12-27, private repository, synthetic fixtures only): the path the owner will actually use is in place — a declared `csv/2` layout that reads any registered account's export over any date range with a running-balance walk, `draftCsvProfile` proposing a profile from the file and naming every decision in `notes` (refusing anything ambiguous), `invertAmount` and `filterColumn` for card and multi-account exports, `unmatchedTransfers` naming a Transfer row with no equal and opposite counterpart, the owner-controlled account registry with coverage, a review queue, and a page-level draft → preview → import flow whose preview writes nothing. `tests/real-adapters.test.cjs` covers all of it (ten sections over synthetic fixtures, including the HTTP routes). The milestone still stays **PLANNED**: nothing has been checked against a real statement shape until B-04 is answered.
+
 ## M5 · Transaction categorisation and budget engine
 
 Objective: deterministic rules, budget-versus-actual and full period reporting on the private ledger.
 Depends on: M4.
 
 Acceptance criteria: ordered, deterministic rule set with no LLM and no network; exact-match rules with explicit precedence plus a review queue; budgets stored as integer pennies with cadence and effective date; weekly-only lines converted once by `52/12` and rounded to pennies; budget versus actual per category and per period; WTD, MTD, rolling 30-day and lifetime reporting with Monday-start weeks; rule changes recorded as append-only revisions with reversal; regression tests for every calculation and period boundary; totals reconcile to component lines (a subtotal is never added to its components).
+
+Local state (2026-12-26, private repository, synthetic fixtures only): `tests/m5.test.cjs` passes its four sections — periods, learned rules, owner categories, budget lines and budget versus actual — on the same golden figures as the public fixture (`tests/reference.json`), including the `52/12` weekly conversion held by a `CHECK` constraint. The milestone stays **PLANNED** because it depends on M4, whose confirmed-layout criterion waits on B-04.
 
 ## M6 · Historical budget and net worth migration
 

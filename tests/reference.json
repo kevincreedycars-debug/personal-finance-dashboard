@@ -1,0 +1,465 @@
+{
+  "format": 1,
+  "fixture": "browser demo · five synthetic weeks from resetDemo()/sample()",
+  "synthetic": true,
+  "budgetPennies": 120000,
+  "debts": {
+    "2026-05-24": 50000,
+    "2026-05-31": 50000,
+    "2026-06-07": 49000,
+    "2026-06-14": 48000,
+    "2026-06-21": 47000,
+    "2026-06-28": 46000
+  },
+  "ledger": [
+    {
+      "key": "River/Daily/2026-05-25",
+      "i": 0,
+      "from": "2026-05-25",
+      "to": "2026-05-31",
+      "open": 90000,
+      "close": 121500,
+      "rows": [
+        {
+          "id": "River/Daily/2026-05-25-0",
+          "d": "2026-05-25",
+          "m": "Pay",
+          "amount": 55000,
+          "cat": "Income"
+        },
+        {
+          "id": "River/Daily/2026-05-25-1",
+          "d": "2026-05-26",
+          "m": "Market",
+          "amount": -8200,
+          "cat": "Groceries"
+        },
+        {
+          "id": "River/Daily/2026-05-25-2",
+          "d": "2026-05-27",
+          "m": "MOVE",
+          "amount": -10000,
+          "cat": "Transfer"
+        },
+        {
+          "id": "River/Daily/2026-05-25-3",
+          "d": "2026-05-28",
+          "m": "Rail",
+          "amount": -3100,
+          "cat": "Travel"
+        },
+        {
+          "id": "River/Daily/2026-05-25-4",
+          "d": "2026-05-29",
+          "m": "Cafe",
+          "amount": -2200,
+          "cat": "Dining"
+        }
+      ]
+    },
+    {
+      "key": "Hill/Saver/2026-05-25",
+      "i": 1,
+      "from": "2026-05-25",
+      "to": "2026-05-31",
+      "open": 250000,
+      "close": 260000,
+      "rows": [
+        {
+          "id": "Hill/Saver/2026-05-25-0",
+          "d": "2026-05-27",
+          "m": "MOVE",
+          "amount": 10000,
+          "cat": "Transfer"
+        }
+      ]
+    },
+    {
+      "key": "River/Daily/2026-06-01",
+      "i": 0,
+      "from": "2026-06-01",
+      "to": "2026-06-07",
+      "open": 121500,
+      "close": 88000,
+      "rows": [
+        {
+          "id": "River/Daily/2026-06-01-0",
+          "d": "2026-06-01",
+          "m": "Pay",
+          "amount": 55000,
+          "cat": "Income"
+        },
+        {
+          "id": "River/Daily/2026-06-01-1",
+          "d": "2026-06-02",
+          "m": "Market",
+          "amount": -8200,
+          "cat": "Groceries"
+        },
+        {
+          "id": "River/Daily/2026-06-01-2",
+          "d": "2026-06-03",
+          "m": "MOVE",
+          "amount": -10000,
+          "cat": "Transfer"
+        },
+        {
+          "id": "River/Daily/2026-06-01-3",
+          "d": "2026-06-04",
+          "m": "Rail",
+          "amount": -3100,
+          "cat": "Travel"
+        },
+        {
+          "id": "River/Daily/2026-06-01-4",
+          "d": "2026-06-05",
+          "m": "Cafe",
+          "amount": -2200,
+          "cat": "Dining"
+        },
+        {
+          "id": "River/Daily/2026-06-01-5",
+          "d": "2026-06-06",
+          "m": "Rent",
+          "amount": -65000,
+          "cat": "Home"
+        }
+      ]
+    },
+    {
+      "key": "Hill/Saver/2026-06-01",
+      "i": 1,
+      "from": "2026-06-01",
+      "to": "2026-06-07",
+      "open": 260000,
+      "close": 270000,
+      "rows": [
+        {
+          "id": "Hill/Saver/2026-06-01-0",
+          "d": "2026-06-03",
+          "m": "MOVE",
+          "amount": 10000,
+          "cat": "Transfer"
+        }
+      ]
+    },
+    {
+      "key": "River/Daily/2026-06-08",
+      "i": 0,
+      "from": "2026-06-08",
+      "to": "2026-06-14",
+      "open": 88000,
+      "close": 119500,
+      "rows": [
+        {
+          "id": "River/Daily/2026-06-08-0",
+          "d": "2026-06-08",
+          "m": "Pay",
+          "amount": 55000,
+          "cat": "Income"
+        },
+        {
+          "id": "River/Daily/2026-06-08-1",
+          "d": "2026-06-09",
+          "m": "Market",
+          "amount": -8200,
+          "cat": "Groceries"
+        },
+        {
+          "id": "River/Daily/2026-06-08-2",
+          "d": "2026-06-10",
+          "m": "MOVE",
+          "amount": -10000,
+          "cat": "Transfer"
+        },
+        {
+          "id": "River/Daily/2026-06-08-3",
+          "d": "2026-06-11",
+          "m": "Rail",
+          "amount": -3100,
+          "cat": "Travel"
+        },
+        {
+          "id": "River/Daily/2026-06-08-4",
+          "d": "2026-06-12",
+          "m": "Cafe",
+          "amount": -2200,
+          "cat": "Dining"
+        }
+      ]
+    },
+    {
+      "key": "Hill/Saver/2026-06-08",
+      "i": 1,
+      "from": "2026-06-08",
+      "to": "2026-06-14",
+      "open": 270000,
+      "close": 280000,
+      "rows": [
+        {
+          "id": "Hill/Saver/2026-06-08-0",
+          "d": "2026-06-10",
+          "m": "MOVE",
+          "amount": 10000,
+          "cat": "Transfer"
+        }
+      ]
+    },
+    {
+      "key": "River/Daily/2026-06-15",
+      "i": 0,
+      "from": "2026-06-15",
+      "to": "2026-06-21",
+      "open": 119500,
+      "close": 144000,
+      "rows": [
+        {
+          "id": "River/Daily/2026-06-15-0",
+          "d": "2026-06-15",
+          "m": "Pay",
+          "amount": 55000,
+          "cat": "Income"
+        },
+        {
+          "id": "River/Daily/2026-06-15-1",
+          "d": "2026-06-16",
+          "m": "Market",
+          "amount": -8200,
+          "cat": "Groceries"
+        },
+        {
+          "id": "River/Daily/2026-06-15-2",
+          "d": "2026-06-17",
+          "m": "MOVE",
+          "amount": -10000,
+          "cat": "Transfer"
+        },
+        {
+          "id": "River/Daily/2026-06-15-3",
+          "d": "2026-06-18",
+          "m": "Rail",
+          "amount": -3100,
+          "cat": "Travel"
+        },
+        {
+          "id": "River/Daily/2026-06-15-4",
+          "d": "2026-06-19",
+          "m": "Cafe",
+          "amount": -9200,
+          "cat": "Dining"
+        }
+      ]
+    },
+    {
+      "key": "Hill/Saver/2026-06-15",
+      "i": 1,
+      "from": "2026-06-15",
+      "to": "2026-06-21",
+      "open": 280000,
+      "close": 290000,
+      "rows": [
+        {
+          "id": "Hill/Saver/2026-06-15-0",
+          "d": "2026-06-17",
+          "m": "MOVE",
+          "amount": 10000,
+          "cat": "Transfer"
+        }
+      ]
+    },
+    {
+      "key": "River/Daily/2026-06-22",
+      "i": 0,
+      "from": "2026-06-22",
+      "to": "2026-06-28",
+      "open": 144000,
+      "close": 175500,
+      "rows": [
+        {
+          "id": "River/Daily/2026-06-22-0",
+          "d": "2026-06-22",
+          "m": "Pay",
+          "amount": 55000,
+          "cat": "Income"
+        },
+        {
+          "id": "River/Daily/2026-06-22-1",
+          "d": "2026-06-23",
+          "m": "Market",
+          "amount": -8200,
+          "cat": "Groceries"
+        },
+        {
+          "id": "River/Daily/2026-06-22-2",
+          "d": "2026-06-24",
+          "m": "MOVE",
+          "amount": -10000,
+          "cat": "Transfer"
+        },
+        {
+          "id": "River/Daily/2026-06-22-3",
+          "d": "2026-06-25",
+          "m": "Rail",
+          "amount": -3100,
+          "cat": "Travel"
+        },
+        {
+          "id": "River/Daily/2026-06-22-4",
+          "d": "2026-06-26",
+          "m": "Kiosk",
+          "amount": -2200,
+          "cat": "Review"
+        }
+      ]
+    },
+    {
+      "key": "Hill/Saver/2026-06-22",
+      "i": 1,
+      "from": "2026-06-22",
+      "to": "2026-06-28",
+      "open": 290000,
+      "close": 300000,
+      "rows": [
+        {
+          "id": "Hill/Saver/2026-06-22-0",
+          "d": "2026-06-24",
+          "m": "MOVE",
+          "amount": 10000,
+          "cat": "Transfer"
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "end": "2026-06-28",
+    "statements": 10,
+    "rows": 31,
+    "opening": [
+      90000,
+      250000
+    ],
+    "closing": [
+      175500,
+      300000
+    ],
+    "cashPennies": 475500,
+    "owedPennies": 46000,
+    "netWorthPennies": 429500
+  },
+  "periods": [
+    {
+      "index": 0,
+      "name": "Week to date",
+      "start": "2026-06-22",
+      "end": "2026-06-28",
+      "income": 55000,
+      "spend": 13500,
+      "net": 41500,
+      "groups": {
+        "Groceries": 8200,
+        "Travel": 3100,
+        "Review": 2200
+      }
+    },
+    {
+      "index": 1,
+      "name": "Month to date",
+      "start": "2026-06-01",
+      "end": "2026-06-28",
+      "income": 220000,
+      "spend": 126000,
+      "net": 94000,
+      "groups": {
+        "Groceries": 32800,
+        "Travel": 12400,
+        "Dining": 13600,
+        "Home": 65000,
+        "Review": 2200
+      }
+    },
+    {
+      "index": 2,
+      "name": "Rolling 30 days",
+      "start": "2026-05-30",
+      "end": "2026-06-28",
+      "income": 220000,
+      "spend": 126000,
+      "net": 94000,
+      "groups": {
+        "Groceries": 32800,
+        "Travel": 12400,
+        "Dining": 13600,
+        "Home": 65000,
+        "Review": 2200
+      }
+    },
+    {
+      "index": 3,
+      "name": "Year to date",
+      "start": "2026-01-01",
+      "end": "2026-06-28",
+      "income": 275000,
+      "spend": 139500,
+      "net": 135500,
+      "groups": {
+        "Groceries": 41000,
+        "Travel": 15500,
+        "Dining": 15800,
+        "Home": 65000,
+        "Review": 2200
+      }
+    },
+    {
+      "index": 4,
+      "name": "Lifetime",
+      "start": "2026-05-25",
+      "end": "2026-06-28",
+      "income": 275000,
+      "spend": 139500,
+      "net": 135500,
+      "groups": {
+        "Groceries": 41000,
+        "Travel": 15500,
+        "Dining": 15800,
+        "Home": 65000,
+        "Review": 2200
+      }
+    }
+  ],
+  "week": {
+    "from": "2026-06-22",
+    "to": "2026-06-28",
+    "income": 55000,
+    "spend": 13500,
+    "net": 41500,
+    "groups": {
+      "Groceries": 8200,
+      "Travel": 3100,
+      "Review": 2200
+    }
+  },
+  "previousWeek": {
+    "from": "2026-06-15",
+    "to": "2026-06-21",
+    "income": 55000,
+    "spend": 20500,
+    "net": 34500,
+    "groups": {
+      "Groceries": 8200,
+      "Travel": 3100,
+      "Dining": 9200
+    }
+  },
+  "deltaPennies": 7000,
+  "drivers": [
+    [
+      "Dining",
+      9200
+    ],
+    [
+      "Review",
+      -2200
+    ]
+  ],
+  "mtdSpendPennies": 126000
+}

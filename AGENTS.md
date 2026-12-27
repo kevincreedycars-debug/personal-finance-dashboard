@@ -32,8 +32,8 @@ Record each fact once and link to it; never keep two divergent status lists.
 5. Every parse, categorisation rule and calculation is deterministic and offline. No LLM calls and no runtime network calls: the page CSP is `default-src 'none'`, and `tests/test.cjs` asserts exactly four same-origin requests.
 6. Never fabricate financial records, balances, debt values or reports. If a figure cannot be derived from approved input, leave it empty and report the gap.
 7. Preserve working components. The prototype is the foundation: extend incrementally, do not rewrite it.
-8. Owner-approval gates — stop and ask before: creating a GitHub account or repository; `git init`, commits, tags or pushes; enabling GitHub Pages or any other publication; creating cloud services, databases or billing; connecting banks, email, Google Sheets or the Executive Assistant; reading or writing owner workbooks; processing real statements.
-9. Local development, local test runs, scratch scripts outside the repo and documentation edits inside this folder are autonomous.
+8. Standing authorisation (owner, 2026-12-27): routine local work in either repository is permanently authorised and needs no further approval — `git init`, commits, tags, branches and pushes in both repositories; local development, migrations and test runs; scratch scripts outside the repositories; documentation edits; and publishing the public synthetic dashboard from `docs/` to GitHub Pages. Commit and publish when the suites pass.
+9. Still owner-approval gates — stop and ask before: creating or changing cloud services, hosted databases or billing; connecting banks, email, Google Sheets or the Executive Assistant; reading or writing owner workbooks; copying real statement content into either repository, a document, a prompt, a log or a test; making the private repository public or giving it a remote.
 10. Report blockers explicitly: what is needed, why it blocks, and the smallest unblocking action for the owner.
 
 ## 4. Commands (run from the project folder)
@@ -59,6 +59,7 @@ npm test                  # everything above plus the shared reference-fixture c
 - `tests/serve.cjs` asserts the exact `docs/` file list and rejects symlinks. Never add a file to `docs/` without updating that list and the README publication gate.
 - Keep scratch and verification scripts outside both repositories (for example `%TEMP%`), as done in M1.
 - `npm test` needs no network at runtime; only the one-off Chromium download does. The private suites need no install at all.
+- Commit and publish are authorised (§3 rule 8): run the suites, `git add` only the intended paths, commit, then `git push origin main`. GitHub Pages republishes `docs/` from `main`; nothing outside `docs/` is published.
 
 ## 5. Definition of done for a milestone
 
