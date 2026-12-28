@@ -67,7 +67,12 @@ Verified:
   shown; the owner's real bank export was accepted as `BANK/CSV` and imported (665 rows, one statement,
   integrity true); the American Express export was recognised as `AMEX/ACTIVITY` and its account registered
   with its opening **unknown** — the missing opening as at 2025-12-31 is B-08.
-- Live page verification is recorded in `HANDOVER.md` §3 (row `v0.13.0 · live`).
+- Live page verification is recorded in `HANDOVER.md` §3 (row `v0.13.0 · live`): `LIVE v0.13.0 OK` at
+  380×850 against the published URL — sign-in, twelve overview tiles, gaps, charts, transactions,
+  accounts, historical net worth, household budget, subscriptions, budget inputs, a reload keeping the
+  session, a duplicate re-upload skipped, the Amex opening prompt, zero overflow, sign-out clearing the
+  page and the token, two hosts only and zero page errors. Commit `5b0470b` fixed the one defect that
+  check found: long key-value values overflowed a 380 px viewport until `#app .kv b` was allowed to wrap.
 
 ## v0.12.0 · 2026-12-28 · Budget versus actual in the tab, and every chart redrawn from the same figures
 
