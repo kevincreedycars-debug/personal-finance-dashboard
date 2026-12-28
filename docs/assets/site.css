@@ -89,3 +89,7 @@ progress.spend{accent-color:#cf8a22}
 #cloud-upload{font-weight:700;padding:12px 22px;font-size:17px}
 details#dev{margin:26px 0 0;border-top:2px solid #d5e2da;padding-top:12px}
 details#dev>summary{font-size:17px}
+/* Long key-value values (components, account lists) wrap on a phone instead of widening the page */
+#app .kv{flex-wrap:wrap}
+#app .kv b{white-space:normal;text-align:right;overflow-wrap:anywhere}
+#worth-live td,#budget-live td,#subs-live td{overflow-wrap:anywhere}
