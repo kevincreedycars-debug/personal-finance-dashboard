@@ -15,6 +15,8 @@ Only open work plus the M1 and M2 closures are listed; completed history lives i
 | B-06 | Executive Assistant boundary and non-sensitive field allowlist not authorised | M9 | OPEN | Separate written authorisation when M9 is scheduled |
 | B-07 | Authenticated cloud storage from the public page itself (owner instruction 2026-12-28: prepare, no second hosted frontend) cannot be wired in without approval, because it changes the page's `default-src 'none'` network boundary | M3 remainder — design prepared in `ARCHITECTURE.md` §8; the page stays as it is until answered | CLEARED 2026-12-28 — owner-directed v0.13.0: the published page signs in as `finance-admin` with a generated staging password (Supabase Auth decides it), the Edge Function accepts `Authorization: Bearer` with a CORS allowlist naming only `https://kevincreedycars-debug.github.io`, and the page CSP carries one `connect-src` origin. Built, deployed and verified live; `ARCHITECTURE.md` §8 is the as-built record | — |
 | B-08 | The Amex card export carries no running balance, so its opening balance as at 2025-12-31 is not derivable from the file | Amex statement import, card debt and the card's share of net worth (the account is registered with its opening marked unknown and is named in the dashboard's gaps) | OPEN | Enter the Amex balance as at 2025-12-31 in pounds in the upload summary and press **Check statements** (the same export then imports), or record the current card balance in **Accounts → Record a balance**; either states the figure without assuming zero |
+| B-09 | No inbox has been authorised for collection: the OAuth consent for Gmail / Outlook and any IMAP credential must be given by the owner in n8n | Activating the daily 06:00 schedule and the first real inbox scan (the workflow is imported inactive; the function, bucket and dashboard are built and tested on synthetic files) | OPEN | In n8n, create the two Header Auth credentials (`PF Collection Token`, `PF Manual Scan Header`) with the values from the owner's encrypted credential store (`PF_COLLECTION_TOKEN`, `PF_N8N_SCAN_TOKEN`), authorise the mailbox credential(s) read-only, attach them to the workflow `Personal Finance - Document Collector`, register the same mailbox keys in **Financial Documents → Inbox connections**, run **Execute workflow** once, then activate |
+| B-10 | The Dots summary interface is planned only: no field list or access scope has been approved | The restricted summary endpoint for the owner's Dots assistant (M11 §11) | OPEN | Written approval of the scalar fields to expose and the rotation/revocation plan; the design is in `ARCHITECTURE.md` §9 and nothing is exposed until then |
 
 ## 2. M1 · Development harness and baseline validation — DONE (2026-12-26)
 
@@ -205,3 +207,28 @@ is recorded in this repository.**
 | F-40 | State rows carried no account key, and there was no month-to-date budget report or recurring list for the dashboard to draw | Added inside the function (`accountKey`, `budgetMonth`, `budgetCategories`, `recurring`) so the page formats figures rather than computing them |
 | F-41 | Two sign-in codes (or sessions) issued inside the same millisecond tied on `created_at`, so "latest code" could resolve to an older row and a password-set request failed intermittently with `401 Incorrect or expired code` | `db/auth.mjs` now stamps strictly increasing timestamps (`now()` bumps by 1 ms on a tie); `tests/auth.test.cjs` ran 5× green, the private suite is 62 PASS / 1 SKIP, and the function was redeployed with the fix |
 
+
+## 9. M11 · Automated financial document collection — IN PROGRESS (2026-12-28)
+
+Milestone criteria and state: `ROADMAP.md` M11; as-built record: `ARCHITECTURE.md` §9; private tasks and evidence: `d:\Personal Finance Private\HANDOVER.md` §0.2.
+
+| ID | Task | Status |
+| --- | --- | --- |
+| M11-P1 | Migration `0008_documents` in both dialects, applied live | DONE — `document`, `document_source`, `mailbox`, `mail_scan`, `payslip` present in the live project; RLS and owner policies; anon revoked |
+| M11-P2 | Private Storage bucket `financial-documents` | DONE — `tools/ensure-bucket.cjs`: created, `public=false`, service-role write/read 200, anonymous list 0 entries, anonymous read/write 400 |
+| M11-P3 | Deterministic engine for documents, payslips, gaps and subscriptions | DONE — `engine/documents.mjs`; `tests/documents.test.cjs` |
+| M11-P4 | Collection API and owner library API on the Edge Function, deployed with its secrets | DONE — `/api/collection/*` behind `PF_COLLECTION_TOKEN` (401 with no token and with the owner session alone); `/api/documents`, `/api/documents/file`, `/api/document`, `/api/mailbox`, `/api/mailbox/scan`; live signed-in state carries the new fields |
+| M11-P5 | n8n workflow built, imported inactive, contract pinned | DONE — `hosted/n8n/finance-document-collector.json` (id `tdmLj5Kdp4NWKYrd`, inactive), `hosted/n8n/README.md`, `tests/n8n.test.cjs` |
+| M11-P6 | Dashboard tabs: Financial Documents, Income & Payslips, Business Finances; Subscriptions with annual analysis | DONE — `docs/index.html`, `docs/assets/cloud.js`, `tests/test.cjs`; published with v0.14.0 |
+| M11-P7 | Owner authorises inboxes in n8n, attaches credentials, runs once, activates the schedule | BLOCKED — B-09 |
+| M11-P8 | Dots restricted summary interface | PLANNED — B-10 (design only, no route exposed) |
+
+Blockers: B-08 (Amex opening), B-09 (inbox authorisation), B-10 (Dots scope). Findings F-42–F-44 below.
+
+### 9.1 Findings from M11
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-42 | The anonymous Supabase Storage list endpoint answers `200` with an empty array rather than `401` | Not a leak: row level security hides every row, so the probe now reads the response and fails only when any entry is listed — recorded so the 200 is never mistaken for exposure |
+| F-43 | The n8n public API answers a bare `500` to a workflow create posted by Windows PowerShell `Invoke-RestMethod` (its JSON encoding) | The same payload posted with `curl.exe --data-binary` returns `200`; the workflow was imported that way, inactive. Recorded in `hosted/n8n/README.md` for any future API import |
+| F-44 | The manual scan button returned `400 The n8n webhook answered 404` while the workflow is inactive | Expected and honest: n8n does not register a webhook until the workflow is active; the message names the n8n status rather than pretending a scan ran |

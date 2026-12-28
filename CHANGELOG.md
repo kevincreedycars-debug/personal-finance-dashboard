@@ -3,6 +3,47 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.14.0 · 2026-12-28 · Automated financial document collection (M11)
+
+Owner milestone: collect financial documents from the owner's approved inboxes with n8n, keep every
+original once in a private Supabase Storage bucket, reuse the statement engine for import and
+deduplication, and show the library, coverage, inboxes, payslips and subscription analysis on the
+published dashboard. Existing infrastructure only — no new hosting, no second project, no key in `docs/`.
+
+Added:
+- Private repository: migration `0008_documents` in both dialects (`document`, `document_source`,
+  `mailbox`, `mail_scan`, `payslip`, RLS and owner policies, anon revoked), applied live; the private
+  bucket `financial-documents` (created and probed by `tools/ensure-bucket.cjs`: service-role
+  write/read 200, anonymous list 0 entries, anonymous read/write 400); `engine/documents.mjs`
+  (recognition, classification, payslip reading, payslip reconciliation, missing periods, subscription
+  analysis); `server/collection.mjs` and `server/storage.mjs`; the `/api/collection/*` routes behind a
+  collection token and the owner routes `/api/documents`, `/api/documents/file`, `/api/document`,
+  `/api/mailbox`, `/api/mailbox/scan`; `/api/state` gains `documents`, `mailboxes`, `payslips`,
+  `subscriptions` and `statementGaps`; the n8n workflow `hosted/n8n/finance-document-collector.json`
+  with its `README.md`, imported into the existing n8n workspace **inactive**; `tests/documents.test.cjs`
+  and `tests/n8n.test.cjs`.
+- This repository: **Financial Documents** tab (library with type/date/query filters, download and view
+  through the session, Account coverage with missing periods and documents awaiting review, Inbox
+  connections with last scan counts and **Scan now**), **Income & Payslips** tab (verified net pay apart
+  from payslips awaiting verification, bank income credits kept separate), **Business Finances** tab
+  labelled Under Construction, and Subscriptions now showing projected annual cost, trailing twelve
+  months, next expected renewal and document-verified annual savings; `tests/test.cjs` extended for the
+  new tabs, sections and the signed-out empty state.
+
+Changed:
+- Function secrets `PF_COLLECTION_TOKEN`, `PF_N8N_SCAN_URL` and `PF_N8N_SCAN_TOKEN` set in the project;
+  the staging password was rotated (the earlier value had been exposed) and the new one delivered only
+  through the owner's encrypted credential store. The register stays at the version of this change.
+
+Verified:
+- Private suites: 17 files, all passing (15 existing plus `documents` and `n8n`); public `npm test`
+  exit 0. Live: migration `0008` applied (`document`, `document_source`, `mailbox`, `mail_scan`,
+  `payslip` present); `/api/collection/targets` answers 401 with no token and 401 with the owner's
+  session alone; signed in as `finance-admin`, `/api/state` reports the new fields (13 recurring
+  payments, integrity true), `/api/documents` answers 0 documents, and **Scan now** reaches the n8n
+  webhook, which answers 404 because the workflow is imported inactive (the honest answer until the
+  owner authorises an inbox).
+
 ## v0.13.0 · 2026-12-28 · The published page is the owner's live dashboard (B-07 resolved, real data in the private database)
 
 Owner priority directive, 2026-12-28: make the published GitHub Pages page the operational dashboard over

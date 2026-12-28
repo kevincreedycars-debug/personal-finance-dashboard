@@ -16,6 +16,7 @@ Public page: the shell in `docs/` was rebuilt in v0.4.0 (five reporting periods,
 | M8 | Automated weekly processing | PLANNED | M4, M5, M7 |
 | M9 | Executive Assistant integration | PLANNED | M3, M7 |
 | M10 | Final security, reliability and operational validation | PLANNED | M2–M9 |
+| M11 | Automated financial document collection | **IN PROGRESS** (2026-12-28) — library, collection API, private bucket, n8n workflow and dashboard tabs built, deployed and tested on synthetic files; open: the owner's one-time inbox authorisations in n8n, activation of the schedule, and the first real inbox scan | M3, M7 |
 
 ## M1 · Development harness and baseline validation — DONE
 
@@ -129,3 +130,19 @@ Objective: prove the system is safe and operable before it becomes the source of
 Depends on: M2–M9.
 
 Acceptance criteria: threat model reviewed; authentication, cross-owner denial, CSRF, session expiry and logout verified; secrets absent from Git history and logs; restore from encrypted backup tested end to end; regression suite green including all earlier milestone assertions; runbook covering weekly operation, failure modes, rollback and incident suspension; documentation refreshed; owner sign-off recorded in `TASKS.md`.
+
+## M11 · Automated financial document collection
+
+Objective: collect statements, payslips, invoices and other financial documents from the owner's approved inboxes through n8n, keep every original once in a private library, import what the engine supports without duplication, and show document coverage and missing information on the dashboard.
+Depends on: M3, M7. Existing infrastructure only: Supabase project `ykqwbtfcvvnzfyrvctsc` (database and Storage) and the owner's n8n cloud workspace `https://silver17.app.n8n.cloud`. Design and as-built record: `ARCHITECTURE.md` §9. Tasks and blockers: `TASKS.md` §11.
+
+Acceptance criteria:
+1. The private financial document library exists: private bucket, registry rows with document type, institution, account, source mailbox and message, original filename, SHA-256, statement period, received/collected/processed dates, parse and reconciliation status, private storage reference and personal/household/business classification; owner-only access proven (anonymous read/write refused).
+2. The email collection workflow is built and validated: `hosted/n8n/finance-document-collector.json` imported inactive, contract pinned by `tests/n8n.test.cjs`, function side exercised end to end by `tests/documents.test.cjs` over synthetic files.
+3. Authorised inboxes can be scanned: the owner authorises Gmail / Outlook / IMAP read-only credentials in n8n and activates the schedule; the mailbox register in the dashboard maps keys to those credentials (blocker B-09 until done).
+4. Financial attachments are securely stored: content-addressed objects, macros and archives refused before storage, duplicate objects removed.
+5. Supported statements import without duplication: CSV statements auto-import only into a registered account with a clean engine check; document, statement and transaction level deduplication proven in tests; uncertain matches, missing openings and unsupported formats get a named review reason instead.
+6. Every imported record traces to its source: document ↔ statement key ↔ ledger rows, payslip ↔ document ↔ matched bank credit, document ↔ source occurrences.
+7. The dashboard shows coverage and missing information: Financial Documents (library, filters, downloads, Account coverage, Inbox connections), Income & Payslips, Business Finances (Under Construction), Subscriptions with projected year and trailing twelve months.
+8. Unauthenticated visitors cannot access records or documents: collection routes 401 without the collection token, owner routes 401 without a session, bucket anonymous read 400, anonymous list empty.
+9. Existing dashboard functionality continues working: private suites and the public suite green; live signed-in `/api/state` unchanged in every earlier field.

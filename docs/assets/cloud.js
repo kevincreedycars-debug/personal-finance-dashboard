@@ -78,7 +78,7 @@ function lineChart(parent,{label,points,values}){
  parent.append(wrap)
  return wrap
 }
-let session=null,state=null,period=0,upload=null
+let session=null,state=null,period=0,upload=null,docList=null
 const store={
  read(){
   try{
@@ -114,7 +114,8 @@ function showError(error){
 function endSession(message){
  session=null;state=null;upload=null
  store.clear()
- for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','cloud-files-list'])clear($(id))
+ for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body'])clear($(id))
+ docList=null
  for(const id of ['cloud-status','live-status','tx-search','bal-pounds','acct-key','acct-name','acct-open']){const n=$(id);if(n)n.value=''}
  $('cloud-confirm').disabled=true
  $('app').hidden=true;$('signin').hidden=false
@@ -162,6 +163,11 @@ function render(){
  renderAccounts()
  renderWorth()
  renderSubs()
+ renderDocuments()
+ renderCoverage()
+ renderMailboxes()
+ renderIncome()
+ renderBusiness()
 }
 function renderOverview(){
  const s=state,r=s.reports,bm=s.budgetMonth,t=s.totals
@@ -394,10 +400,19 @@ function renderWorth(){
 }
 function renderSubs(){
  const s=state,body=clear($('subs-body'))
- if(!s.recurring.length){para(body,'No recurring payment found yet: a description has to appear as a debit in at least three separate months within the last year, with amounts within a quarter of each other.','hint');return}
- table(body,['Description','Category','Months seen','Payments','Typical monthly','Latest','Last paid','First seen','Total in window'],
-  s.recurring.map(r=>[r.description,r.category,r.months,r.count,money(r.typical),money(r.latest),r.last,r.first,money(r.total)]))
- para(body,s.recurring.length+' recurring payment(s) found from your own imported rows.','hint')
+ const a=s.subscriptions
+ if(!a||!a.items.length){para(body,'No recurring payment found yet: a description has to appear as a debit in at least three separate months within the last year, with amounts within a quarter of each other.','hint');return}
+ const grid=make('div','tiles');body.append(grid)
+ tile(grid,'Recurring cost a month',money(a.totals.monthly),'typical charge of each recurring payment, '+a.items.length+' found')
+ tile(grid,'Projected annual cost',money(a.totals.projectedAnnual),'the monthly figure projected twelve months — a projection, not a bill')
+ tile(grid,'Actually paid · last 12 months',money(a.totals.trailing12),a.from?a.from+' → '+a.asOf:'trailing window')
+ tile(grid,'Verified annual-payment savings',a.totals.verifiedAlternatives?money(a.totals.verifiedSavings):'none verified',a.totals.verifiedAlternatives+' document(s) state an annual price')
+ tile(grid,'Spend if every one were cancelled',money(a.totals.cancellationAnnual),'what these cost in the last twelve months, nothing more')
+ table(body,['Description','Category','Monthly','Projected year','Paid last 12m','Next expected','Annual alternative','Saving if annual'],
+  a.items.map(i=>[i.description,i.category,money(i.typical),money(i.projectedAnnual),money(i.trailing12),
+   i.nextExpected?i.nextExpected+(i.cadence==='monthly'?' · monthly projected':' · projected'):'—',
+   i.annualAlternative?money(i.annualAlternative.annualPennies)+' · from a document':'not verified',i.projectedSaving===null?'—':money(i.projectedSaving)]))
+ para(body,'Every figure is from your own imported rows. An annual price and a saving appear only when a collected document states the annual price — none is ever invented.','hint')
 }
 
 const OUTCOME={accept:['','WOULD IMPORT'],incomplete:['sim','NEEDS OPENING'],skip:['plan','SKIPPED'],reject:['no','REFUSED']}
@@ -482,6 +497,128 @@ async function confirmUpload(){
  $('cloud-files').value=''
  await refresh()
 }
+// --- Financial documents, coverage, inboxes, payslips and the business placeholder (v0.14.0) ------
+const DOC_STATUS={imported:['','IMPORTED'],stored:['plan','STORED'],needs_review:['sim','NEEDS REVIEW'],unsupported:['no','REFUSED'],failed:['no','FAILED']}
+function renderDocuments(){
+ const body=clear($('doc-body')),summary=state.documents.summary
+ const grid=make('div','tiles');body.append(grid)
+ const types=Object.entries(summary.byType).map(([k,v])=>v+' '+k.replace(/_/g,' ')).join(' · ')
+ tile(grid,'Documents in the library',String(summary.total),types||'none collected yet')
+ tile(grid,'Needing review',String(summary.needsReview),'each one named below with its reason')
+ tile(grid,'Imported statements',String(summary.parse.imported||0),'documents the engine imported into your ledger')
+ tile(grid,'Classified business',String(summary.classification.business||0),'kept out of every personal total')
+ const list=docList||{documents:state.documents.recent}
+ if(!state.mailboxes.length&&!summary.total)para(body,'Nothing has been collected yet. Add an inbox under Inbox connections below and let the daily scan run, or upload a statement in Upload Statements.','hint')
+ if(!list.documents.length){para(body,'No document matches — the library is empty for this search.','hint');return}
+ table(body,['Received','File','Type','Institution','Account','Parsed','Reconciled','Why / what next','Original'],
+  list.documents.map(d=>{
+   const st=DOC_STATUS[d.parseStatus]||['sim',String(d.parseStatus).toUpperCase()]
+   const why=make('span')
+   if(d.reviewReason)why.textContent=d.reviewReason
+   else if(d.statementKey)why.textContent='statement '+(d.period?d.period.from+' → '+d.period.to:'imported')
+   else why.textContent=d.evidence||''
+   const acts=make('span')
+   const dl=make('button','','Download');dl.addEventListener('click',()=>docFile(d.id,'download').catch(showError))
+   acts.append(dl)
+   if(d.mime==='application/pdf'){const v=make('button','','View');v.addEventListener('click',()=>docFile(d.id,'view').catch(showError));acts.append(' ',v)}
+   return [d.receivedOn||String(d.collectedAt).slice(0,10),d.filename,tag('',String(d.docType).replace(/_/g,' ').toUpperCase()),
+    d.institution||'—',d.accountKey||'—',tag(st[0],st[1]),String(d.reconcileStatus).replace(/_/g,' '),why,acts]
+  }))
+}
+async function docFile(id,mode){
+ $('live-status').textContent='Fetching the original file…'
+ const out=await call('/api/documents/file?id='+encodeURIComponent(id))
+ const bin=atob(out.base64||''),bytes=new Uint8Array(bin.length)
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i)
+ const blob=new Blob([bytes],{type:out.mime||'application/octet-stream'})
+ const url=URL.createObjectURL(blob)
+ if(mode==='view')window.open(url,'_blank','noopener')
+ else{const a=make('a');a.href=url;a.download=out.filename||'document';document.body.append(a);a.click();a.remove()}
+ setTimeout(()=>URL.revokeObjectURL(url),60000)
+ $('live-status').textContent='Fetched '+(out.filename||'the original')+' · '+(out.bytes||0)+' bytes through your session'
+}
+async function searchDocuments(){
+ const q=new URLSearchParams()
+ if($('doc-type').value)q.set('type',$('doc-type').value)
+ if($('doc-q').value.trim())q.set('q',$('doc-q').value.trim())
+ if($('doc-from').value)q.set('from',$('doc-from').value)
+ if($('doc-to').value)q.set('to',$('doc-to').value)
+ $('doc-status').textContent='Searching the library…'
+ const out=await call('/api/documents'+(q.toString()?'?'+q.toString():''))
+ docList={documents:out.documents,summary:out.summary}
+ renderDocuments()
+ $('doc-status').textContent=out.documents.length+' document'+(out.documents.length===1?'':'s')+' match'
+}
+function renderCoverage(){
+ const body=clear($('coverage-body')),s=state
+ if(!s.accounts.length){para(body,'No account is registered yet.','hint');return}
+ table(body,['Account','Kind','Latest statement','Last reconciled','Missing statement periods','Balance'],s.accounts.map(a=>{
+  const gaps=(s.statementGaps||[]).filter(g=>g.accountKey===a.key)
+  return [a.name+' · '+a.key,a.kind==='liability'?'card / liability':'cash',
+   a.last?a.last.from+' → '+a.last.to:'no statement yet',
+   a.lastImport?String(a.lastImport).slice(0,10):'—',
+   gaps.length?gaps.map(g=>g.from+' → '+g.to+' · '+g.days+'d'+(g.kind==='since'?' since the last statement':' between statements')).join('; '):'none',
+   a.at?money(a.at.balance):'unknown']
+ }))
+ const awaiting=s.documents.recent.filter(d=>d.parseStatus==='needs_review'||d.parseStatus==='unsupported')
+ const needs=(s.documents.summary.needsReview||0)
+ if(needs){
+  const box=make('div','banner over');box.append(make('b','',needs+' document(s) awaiting review'))
+  const ul=make('ul')
+  for(const d of awaiting.slice(0,8))ul.append(make('li','',d.filename+' — '+(d.reviewReason||'see the library')))
+  box.append(ul)
+  if(needs>awaiting.length)box.append(make('small','',(needs-awaiting.length)+' more in the library'))
+  body.append(box)
+ }
+}
+function renderMailboxes(){
+ const body=clear($('mailbox-body')),s=state
+ if(!s.mailboxes.length){para(body,'No inbox is registered yet. Add one above with a key you choose (for example gmail-personal) and its provider; then attach that mailbox’s read-only credential in the n8n workflow.','hint');return}
+ table(body,['Key','Provider','Label','Status','Enabled','Last scan','Last success','Attachments','Stored','Duplicated','Imported','Needs review','Last error'],s.mailboxes.map(m=>[
+  m.key,m.provider,m.label,m.status,m.enabled?'yes':'no',
+  m.lastScanAt?String(m.lastScanAt).slice(0,16).replace('T',' '):'never',
+  m.lastOkAt?String(m.lastOkAt).slice(0,10):'—',
+  m.lastScan?m.lastScan.attachments:'—',m.lastScan?m.lastScan.stored:'—',m.lastScan?m.lastScan.duplicates:'—',
+  m.lastScan?m.lastScan.imported:'—',m.lastScan?m.lastScan.needsReview:'—',m.lastError||'—']))
+}
+async function addMailbox(){
+ const key=$('mb-key').value.trim(),provider=$('mb-provider').value,label=$('mb-label').value.trim()
+ if(!key||!label){$('live-status').textContent='Nothing changed · a key and a label are needed';return}
+ await call('/api/mailbox',{method:'POST',body:{mailboxKey:key,provider,label,enabled:true}})
+ $('mb-key').value='';$('mb-label').value=''
+ $('live-status').textContent='Inbox '+key+' registered — attach its read-only credential in the n8n workflow next'
+ await refresh()
+}
+async function scanNow(){
+ $('live-status').textContent='Asking the n8n workflow for a scan…'
+ await call('/api/mailbox/scan',{method:'POST',body:{}})
+ $('live-status').textContent='Scan requested — the n8n workflow is running; refresh the library in a minute'
+ await refresh()
+}
+function renderIncome(){
+ const body=clear($('income-body')),s=state,p=s.payslips||[]
+ const grid=make('div','tiles');body.append(grid)
+ const verified=p.filter(x=>x.status==='reconciled'),pending=p.filter(x=>x.status!=='reconciled')
+ const sum=(list,k)=>list.reduce((t,x)=>t+(x[k]||0),0)
+ tile(grid,'Payslips read',String(p.length),verified.length+' verified against a bank credit')
+ tile(grid,'Verified net pay',money(sum(verified,'net')),'payslips matched to one bank credit within 7 days of the pay date')
+ tile(grid,'Awaiting verification',money(sum(pending,'net')),pending.length+' payslip(s) not matched — never counted as confirmed')
+ tile(grid,'Verified gross · tax · NI · pension',money(sum(verified,'gross')),'tax '+money(sum(verified,'tax'))+' · NI '+money(sum(verified,'ni'))+' · pension '+money(sum(verified,'pension')))
+ tile(grid,'Bank income credits · '+s.period.label,money(s.reports.period.income),'from your ledger, kept apart from the payslips above so pay is never counted twice')
+ if(!p.length){para(body,'No payslip has been read yet. A payslip PDF collected from your inbox is read on arrival; one whose figures cannot be found is reported in the library rather than guessed.','hint');return}
+ table(body,['Pay date','Employer','Gross','Net','Tax','NI','Pension','YTD gross','Status','Matched credit'],p.map(x=>[
+  x.payDate,x.employer||'—',money(x.gross),money(x.net),x.tax===null?'—':money(x.tax),x.ni===null?'—':money(x.ni),
+  x.pension===null?'—':money(x.pension),x.ytd.gross===null?'—':money(x.ytd.gross),
+  tag(x.status==='reconciled'?'':'sim',String(x.status).toUpperCase()),x.reconciledRowKey?(x.reconciledAccount||'yes'):'—']))
+ para(body,'Projected income is not calculated: only what a payslip states and what your bank shows is displayed, each in its own column.','hint')
+}
+function renderBusiness(){
+ const body=clear($('business-body'))
+ const n=(state.documents.summary.classification.business)||0
+ const grid=make('div','tiles');body.append(grid)
+ tile(grid,'Business documents on file',String(n),'classified business in the library and excluded from every personal total')
+ tile(grid,'Business accounting','Not built','a future milestone — no business transaction is counted anywhere yet')
+}
 function init(){
  const form=$('signin-form')
  if(!form)return
@@ -500,6 +637,9 @@ function init(){
  $('balance-form').addEventListener('submit',event=>{event.preventDefault();saveBalance().catch(showError)})
  $('account-form').addEventListener('submit',event=>{event.preventDefault();addAccount().catch(showError)})
  $('tx-search').addEventListener('input',()=>{if(state)renderTransactions()})
+ $('doc-search').addEventListener('click',()=>{searchDocuments().catch(showError)})
+ $('mailbox-form').addEventListener('submit',event=>{event.preventDefault();addMailbox().catch(showError)})
+ $('mailbox-scan').addEventListener('click',()=>{scanNow().catch(showError)})
  const saved=store.read()
  if(saved){
   // A session kept from an earlier visit is tried once; the page fetches nothing until it is asked
