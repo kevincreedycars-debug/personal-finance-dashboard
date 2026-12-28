@@ -69,6 +69,9 @@ Verified:
   shown; the owner's real bank export was accepted as `BANK/CSV` and imported (665 rows, one statement,
   integrity true); the American Express export was recognised as `AMEX/ACTIVITY` and its account registered
   with its opening **unknown** — the missing opening as at 2025-12-31 is B-08.
+- Anonymous denial re-checked live with the anon key: every private table (`owner`, `account`, `statement`,
+  `ledger_transaction`, history tables, `session`, `login_code`) answers `401` over Supabase REST, and the
+  function answers `401` to `/api/state`, `/api/backup` and `/api/intake/check` without a session.
 - Live page verification is recorded in `HANDOVER.md` §3 (row `v0.13.0 · live`): `LIVE v0.13.0 OK` at
   380×850 against the published URL — sign-in, twelve overview tiles, gaps, charts, transactions,
   accounts, historical net worth, household budget, subscriptions, budget inputs, a reload keeping the
