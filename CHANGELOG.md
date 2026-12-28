@@ -13,9 +13,10 @@ basis (card / cash), the period and the balances it states, and what an import w
 one opening figure (`enter what Amex/Platinum stood at on 2026-08-20 in pennies`). **Confirm and save**
 appends to a ledger held in the tab's memory only, and the report below renders income, expenditure, net
 savings, savings rate, weekly and monthly wealth change, a this-week-versus-last-week explanation with its
-drivers, the category review queue, learned rules and six charts (savings accumulation, income versus
-expenditure, debt reduction, spending by category, budget versus actual, net worth over time) for five
-reporting periods. The synthetic demonstration keeps working unchanged, demoted into a foldable
+drivers, the category review queue, learned rules and three chart panels for five reporting periods: cash
+across the imported accounts (a line per day, reconstructed backwards from the closing balances the
+statements state), income versus expenditure (bars per week or month) and spending by category (one bar per
+category against the period total). The synthetic demonstration keeps working unchanged, demoted into a foldable
 `<details id=demo open>` below the real path.
 
 Everything is computed in the browser by `docs/assets/local.js`, a port of the private `engine/` — the same
