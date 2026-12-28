@@ -57,8 +57,23 @@ Changed (public repository):
 - `HANDOVER.md`: the v0.11.0 state, the new page's entry in §1, four §3 evidence rows, a §4 note on the
   in-memory upload path, the §5 resume commands and a new first step in §6 (try the public page with your
   own exports — zero risk, nothing stored). One earlier sentence in §6 repeated a bank export filename that
-  carries an account number; it now describes that export without the digits (the digits remain in the Git
-  history of earlier commits, which was not rewritten).
+  carries an account number; it now describes that export without the digits.
+- Git history scrub (owner instruction, 2026-12-28): `main` was rewritten from the v0.10.0 commit forward
+  so the digit-bearing `HANDOVER.md` blob no longer exists — the redaction now applies to v0.10.0 too — and
+  force-pushed with lease. Only the three newest commits changed: `e5a0077` → `445a9c6`, `9c89975` →
+  `f66f32c`, `4099ed3` → `bb118e5`; the tip tree is byte-identical (`e399dee`), author, committer, dates
+  and messages preserved. Reflogs expired and `git gc --prune=now` run; a fresh GitHub clone scans 156
+  objects with zero digit hits. GitHub itself can still serve a superseded commit by exact SHA (`git fetch`
+  of `4099ed3…` succeeded) until GitHub purges its cache; only GitHub Support can force that.
+- One Cline checkpoint ref (`refs/cline/checkpoints/1798300740564_0pi3c/2`) held an "untracked files"
+  commit (`873191b`) carrying private-repository files — `engine/`, `db/`, `server/`, `private/`,
+  `SUPABASE.md`, `tests/m3.test.cjs`, `tests/private.test.cjs` — in this repository's object database, from
+  an early session in which the private folder was untracked here. It was local only and never pushed
+  (`git ls-remote origin` lists `HEAD` and `refs/heads/main` only); that ref was deleted, reflogs expired,
+  objects pruned, and `git rev-list --objects --all` now lists zero paths under those directories.
+- `AGENTS.md` (owner-approved amendment, 2026-12-28): §3 rule 1 allows the published page to read the
+  owner's exports at runtime into the tab's memory only; §7's public row and rules describe `docs/` as the
+  in-tab reader plus the synthetic demo and require the published files to stay free of real data.
 
 Verified: `npm test` → `PASS · project path, isolation, overview, periods, charts, accounts, imports,
 review, budget, debt, persistence, reset, backup restore, progress register, upload path`; scratch scripts

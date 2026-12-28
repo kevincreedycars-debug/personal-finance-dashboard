@@ -25,7 +25,7 @@ Record each fact once and link to it; never keep two divergent status lists.
 
 ## 3. Hard rules (never violate)
 
-1. No real financial data in Git or in `docs/`: no statements, exports, balances, account numbers, credentials, tokens, screenshots of real data, or fixtures derived from real data. Synthetic fixtures are generated in-browser by the app's own `sample()` generator inside `tests/test.cjs`.
+1. No real financial data in Git or in `docs/`: no statements, exports, balances, account numbers, credentials, tokens, screenshots of real data, or fixtures derived from real data. Synthetic fixtures are generated in-browser by the app's own `sample()` generator inside `tests/test.cjs`. The published page may read the owner's own exports at runtime into the tab's memory only (`docs/assets/local.js`, v0.11.0); it must never write them to storage, send them anywhere, or be given a fixture derived from them (owner-approved amendment, 2026-12-28).
 2. `Finance-migration.md` is a private worksheet. It stays out of Git (already excluded by the deny-by-default `.gitignore`) and out of `docs/`.
 3. `.gitignore` is deny-by-default (`*` followed by explicit `!` allowances). A new tracked file requires its own `!` line. Never replace it with a broad allow pattern, and never add a `docs/` wildcard: each published file is listed explicitly so nothing leaks by accident.
 4. Money is integer pennies everywhere. Weekly-only budget lines convert once by `52/12` and round to pennies. Never calculate in floating-point pounds.
@@ -80,7 +80,7 @@ npm test                  # everything above plus the shared reference-fixture c
 
 | Repository | Path | Holds | Remote |
 | --- | --- | --- | --- |
-| Public | `d:\Personal Finance Dashboard` | `docs/` (synthetic demo), governance docs, `tests/test.cjs` + `tests/serve.cjs` + `tests/reference.json`, `tools/register.cjs`, `package.json` | `kevincreedycars-debug/personal-finance-dashboard`, branch `main`, published from `/docs` |
+| Public | `d:\Personal Finance Dashboard` | `docs/` (in-tab statement reader `assets/local.js` + synthetic demo), governance docs, `tests/test.cjs` + `tests/serve.cjs` + `tests/reference.json`, `tools/register.cjs`, `package.json` | `kevincreedycars-debug/personal-finance-dashboard`, branch `main`, published from `/docs` |
 | Private | `d:\Personal Finance Private` | `engine/` (incl. `recognize.mjs`), `db/` (incl. `db/pg.mjs`, `db/vault.mjs`), `server/`, `private/`, private tests + `tests/reference.json`, `tools/backup-repo.cjs`, `tools/launch.ps1`, `Personal Finance.cmd`, its own `AGENTS.md`, `SUPABASE.md`, `DEPLOY.md`, `BACKUP.md` | local only; no remote is created without owner approval |
 
-Rules: never copy private code, data, credentials or configuration into the public repository; never push the private repository to the public remote; `docs/` stays synthetic forever. `docs/assets/app.js` in the public shell is a self-contained browser demo; `engine/` in the private repository is the authoritative implementation and its suites pin the same golden figures.
+Rules: never copy private code, data, credentials or configuration into the public repository; never push the private repository to the public remote; the published files stay free of real data forever — the only real data that may touch Pages is a file the owner chooses in the upload control, read into the tab's memory and forgotten on reload (owner-approved amendment, 2026-12-28). `docs/assets/app.js` in the public shell is a self-contained browser demo and `docs/assets/local.js` is its in-browser reader; `engine/` in the private repository is the authoritative implementation and its suites pin the same golden figures.
