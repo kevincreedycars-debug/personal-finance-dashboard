@@ -90,6 +90,8 @@ const LIMITS={csv2Bytes:1000000,budgetPennies:999999900,description:200,sourceId
 const CATEGORIES=['Review','Groceries','Travel','Home','Dining','Other']
 const ROW_CATEGORIES=[...CATEGORIES,'Income','Transfer']
 const RULE_CATEGORIES=[...CATEGORIES.filter(c=>c!=='Review'),'Transfer']
+// The five categories a monthly budget can be set against: everything a spending rule can produce.
+const BUDGET_CATEGORIES=RULE_CATEGORIES.filter(c=>c!=='Transfer')
 const ACCOUNT_KEY=/^[A-Za-z][A-Za-z0-9-]{0,19}\/[A-Za-z][A-Za-z0-9-]{0,19}$/
 function check(ok,msg){if(!ok)throw Error(msg)}
 
@@ -957,7 +959,7 @@ const plain=reason=>(reason?(REASON[reason]||reason):null)
 // their rows, the learned rules and the row keys and fingerprints duplicates are checked against.
 function createSession(){
  return {accounts:new Map(),sources:new Map(),statements:new Map(),accountState:new Map(),digests:[],
-  rowKeys:new Set(),fingerprints:new Map(),ledger:[],rules:new Map(),reviews:[],debts:{}}
+  rowKeys:new Set(),fingerprints:new Map(),ledger:[],rules:new Map(),reviews:[],debts:{},limits:new Map()}
 }
 
 // What each registered account is covered to: its newest statement, its newest manual balance (this
@@ -1043,6 +1045,52 @@ function setRule(state,{description,category}){
   if(after!==r.cat){r.cat=after;reclassified++}
  }
  return {description:m,category,reclassified}
+}
+
+// --- Budget versus actual ------------------------------------------------------------------------
+// A category limit is the owner's plan for one month, typed in this tab and held with the session and
+// nowhere else. `setLimit` validates before it writes anything: a spending category the rules can
+// produce (never Review or Transfer) and positive integer pennies, or `null`/0 to clear the limit.
+// `budgetCompare` puts that plan against the register: month-to-date actuals from `spendByCategory`
+// through the engine's own `budgetForPeriod`, the previous complete month for comparison, and totals
+// for the categories that carry a limit. A category without a limit reports no limit, never zero.
+function setLimit(state,{category,pennies}){
+ check(BUDGET_CATEGORIES.includes(category),'A budget needs a spending category')
+ if(pennies===null||pennies===undefined||pennies===0){
+  state.limits.delete(category)
+  return {category,limit:null}
+ }
+ check(Number.isSafeInteger(pennies)&&pennies>0&&pennies<=999999900,
+  'A monthly budget must be a positive whole number of pennies up to 999999900')
+ state.limits.set(category,pennies)
+ return {category,limit:pennies}
+}
+// One category's plan against what the statements say: `actual` is month to date, `last` the previous
+// complete month, and `variance`/`over` are null for a category with no limit set.
+function budgetCompare(state,ledger){
+ const t=ledgerEnd(ledger),monthFrom=monthStart(t),
+  prevEnd=addDays(monthFrom,-1),prevFrom=monthStart(prevEnd),
+  actualByCategory=spendByCategory(ledger,monthFrom,t),
+  lastByCategory=spendByCategory(ledger,prevFrom,prevEnd),
+  lines=[...state.limits].map(([category,amountPennies])=>({category,cadence:'monthly',amountPennies})),
+  plan=budgetForPeriod({lines,ledger,from:monthFrom,to:t}),
+  planned=new Map(plan.rows.map(r=>[r.category,r])),
+  rows=BUDGET_CATEGORIES.map(category=>{
+   const limit=state.limits.has(category)?state.limits.get(category):null,
+    actual=actualByCategory[category]||0,
+    row=planned.get(category)
+   return {category,limit,actual,last:lastByCategory[category]||0,
+    variance:row?row.variance:null,over:limit===null?null:actual>limit}
+  }),
+  set=rows.filter(r=>r.limit!==null)
+ return {t,monthFrom,monthTo:t,previousMonth:{from:prevFrom,to:prevEnd},
+  rows,set:set.length,
+  limitTotal:set.reduce((sum,r)=>sum+r.limit,0),
+  actualTotal:set.reduce((sum,r)=>sum+r.actual,0),
+  remainingTotal:set.reduce((sum,r)=>sum+(r.limit-r.actual),0),
+  spendTotal:stats(ledger,monthFrom,t).spend,
+  lastTotal:stats(ledger,prevFrom,prevEnd).spend,
+  varianceTotal:plan.monthlyTotal-plan.actualTotal}
 }
 
 // Debts keyed by the dates on which the owner recorded a balance, in the shape the trend needs. This
@@ -1295,5 +1343,5 @@ return {LIMITS,CATEGORIES,ROW_CATEGORIES,RULE_CATEGORIES,ACCOUNT_KEY,check,GBP,D
  reconcileNetWorthControl,unmatchedTransfers,TRANSFER_WINDOW_DAYS,budgetStatus,totalBalance,candidateFromParsed,
  VIEWBOX,debtAt,netWorthTrend,MAX_FILES,REASON,plain,createSession,accountCoverage,addAccount,rememberSource,existingState,
  importCandidates,loadLedger,setRule,debtSeries,readItem,applyOutcomes,planIntake,present,checkIntake,
- confirmIntake}
+ confirmIntake,BUDGET_CATEGORIES,setLimit,budgetCompare}
 })()

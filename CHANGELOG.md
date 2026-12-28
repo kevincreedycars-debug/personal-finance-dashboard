@@ -3,6 +3,54 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.12.0 · 2026-12-28 · Budget versus actual in the tab, and every chart redrawn from the same figures
+
+The public page's **Read your statements** path now compares spending with the monthly limits the owner types
+in the tab. A **Budget versus actual** section sits ahead of the category review queue: one row per spending
+category (`Groceries`, `Travel`, `Home`, `Dining`, `Other`) with its editable monthly limit, the
+actual spent this month, last month's complete-month figure and a tag — `LEFT £x`, `OVER £x` or `NO LIMIT` —
+plus totals over the categories that carry a limit. A fourth chart panel, **Budget versus actual**, draws one
+progress bar per limited category against its limit (over-limit bars marked). Changing a rule or a limit
+recomputes the whole report and all four panels, so no chart can show a stale figure. Limits live in the same
+session as the rows: integer pennies, never written to `localStorage`, never sent anywhere, forgotten on
+reload. A category without a limit is reported as no limit, never as a zero guess; a limit that is not a
+positive whole number of pounds is refused with `Nothing changed · Invalid pounds amount`.
+
+Added:
+- `docs/assets/local.js`: `BUDGET_CATEGORIES`; `limits: new Map()` on the session; `setLimit(state,{category,pennies})`
+  (validates the category and a positive safe-integer pennies amount ≤ 999999900 before writing; `null` or 0
+  clears); `budgetCompare(state, ledger)` — per category `limit`, `actual` (month to date, via
+  `spendByCategory`), `last` (previous complete month), `variance`, `over`, plus the totals `limitTotal`,
+  `actualTotal`, `remainingTotal`, `varianceTotal` and `spendTotal`, all through the engine's own
+  `budgetForPeriod`, `stats` and `spendByCategory`. Exported from `ENG`.
+- `docs/assets/app.js`: `upSetLimit`, `upBudget`, the `#up-budget` table (inputs `#up-lim0`…, Enter or blur
+  commits), the budget bar panel in `upCharts` (`progress[data-budget]`); wired into `renderUpReport`.
+- `docs/assets/site.css`: the v0.12.0 block (`progress.over`, `#up-budget` table and input widths).
+- `tests/test.cjs`: an in-tab budget block — a limit on uncategorised spend, learning a rule moving the
+  actual, a second limit, `-5` refused with `Nothing changed · Invalid pounds amount`, clearing a limit with
+  `0`, `localStorage` byte-identical before and after, the `progress[data-budget]` count scoped to
+  `#up-charts`, and, after a reload, the limits gone.
+
+Changed:
+- `docs/index.html`: the upload copy mentions monthly budgets typed in the tab; the footnote records that
+  limits, like the rows, are forgotten on reload.
+- `AGENTS.md` (owner-approved amendment, 2026-12-28): §3 rule 1 restated as *processing real financial data
+  inside the browser is permitted; keeping it in a repository is not*; rule 9 adds connecting the public page
+  to Supabase Auth, database or storage to the approval gates; §7 says the page stays the only public
+  frontend and points at `ARCHITECTURE.md` §8.
+- `ARCHITECTURE.md`: a trust-boundary bullet for in-tab processing, then §7 (the in-tab reader as built,
+  deduplication, the budget, redraw-everything, tests) and §8 (prepared, not built: authenticated Supabase
+  storage from this same page — the routes as they exist, why the page cannot call them today, the
+  bearer-plus-CORS shape, what is rejected, the owner decisions).
+- `HANDOVER.md`, `README.md`, `TASKS.md`, `ROADMAP.md`: the v0.12.0 state, evidence rows, blocker B-07 and
+  the open findings this change recorded.
+
+Verified: `npm test` exit 0 → `PASS · reference fixture self-check`, `PASS · reference engine parity skipped
+(engine/ lives in the private repository; tests/test.cjs compares the browser against this fixture)`,
+`PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt,
+persistence, reset, backup restore, progress register, upload path, in-tab budget`; zero page errors, four
+same-origin requests, no `localStorage` write. No real data was used: every fixture is synthetic.
+
 ## v0.11.0 · 2026-12-28 · The public page reads your own statement exports in this tab
 
 The public GitHub Pages page is no longer only a synthetic demonstration. It now opens with

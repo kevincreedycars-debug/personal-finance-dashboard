@@ -13,6 +13,7 @@ Only open work plus the M1 and M2 closures are listed; completed history lives i
 | B-04 | No approved redacted bank exports, and banks/currencies/account ownership unconfirmed | M4 | OPEN — the two confirmed layouts (Amex card CSV, bank CSV with debit, credit and running balance) are recognised from their shape and pinned against synthetic files; nothing has been read from a real export | Upload the first real statements through the dashboard (local operating mode) and report any refusal or misreading verbatim, or provide approved redacted exports |
 | B-05 | Budget tab, personal share, date locale and debt sign convention unconfirmed | M6 | OPEN | Review the mapping questions in `Finance-migration.md` (the untracked worksheet in this folder) |
 | B-06 | Executive Assistant boundary and non-sensitive field allowlist not authorised | M9 | OPEN | Separate written authorisation when M9 is scheduled |
+| B-07 | Authenticated cloud storage from the public page itself (owner instruction 2026-12-28: prepare, no second hosted frontend) cannot be wired in without approval, because it changes the page's `default-src 'none'` network boundary | M3 remainder — design prepared in `ARCHITECTURE.md` §8; the page stays as it is until answered | OPEN — prepared, nothing built: no endpoint, key, token or `connect-src` in `docs/` | Answer the four questions in `ARCHITECTURE.md` §8: approve the bearer session + CORS allowlist in the Edge Function and its redeploy; approve one `connect-src` origin in the page CSP with the matching test change; confirm the token stays in memory only; confirm the function's own pages stay the fallback |
 
 ## 2. M1 · Development harness and baseline validation — DONE (2026-12-26)
 
@@ -143,3 +144,30 @@ Demonstration work on the public synthetic shell only. It advances no private mi
 | F-29 | The Edge runtime strips `/functions/v1` before the function sees the path, so the app sees `/pf/...` while a browser-visible redirect must carry the full public path — and the pages use relative asset paths, so the dashboard is only correct with a trailing slash | `PREFIX`/`PUBLIC` in `hosted/edge/index.ts`: a bare `/functions/v1/pf` answers `302` to `/functions/v1/pf/`, and every root-relative `Location` the private handler sets is prefixed with `/functions/v1/pf` |
 | F-30 | The session cookie is `__Host-pf_session; SameSite=Strict`, so a fetch from the GitHub Pages origin into the private origin would never carry it | The public page only links (a top-level navigation); sign-in, the API and the session all live on the private origin, so the entry needs no cross-origin call and no cookie is relaxed |
 | F-31 | The append-only triggers (`pf_append_only`) correctly refused to delete the synthetic end-to-end rows, so the live ledger could not be emptied with a plain `delete` | A scratch script outside both repositories disabled the user triggers per transaction, deleted the synthetic rows and re-enabled them in the same transaction; `0` triggers disabled afterwards and `/api/state` back to accounts 0, statements 0, cash 0. A temporary unauthenticated `probe` function used to test the runtime was deleted and its deletion confirmed |
+
+## 7. Public reader track · v0.11.0 and v0.12.0 — DONE and published
+
+Work on the published `docs/` page only: the in-tab statement reader (v0.11.0) and budget versus actual with
+auto-redrawing charts (v0.12.0). It advances no private milestone and touches no real data; the owner's own
+exports are read in the tab and nowhere else (`AGENTS.md` §3 rule 1).
+
+| ID | Task | Status |
+| --- | --- | --- |
+| D-10 | Port the private engine into `docs/assets/local.js` (readers, recognition, digests, duplicates, stage boundary, figures, rules, trend) and build the upload → check → confirm → report page | DONE — v0.11.0, `CHANGELOG.md` |
+| D-11 | Demote the synthetic demo into `<details id=demo open>` below the real path; keep the five-link nav and the four same-origin requests | DONE — v0.11.0 |
+| D-12 | Extend `tests/test.cjs` with the upload suite (refusals, parity, periods, viewBox, no storage write, duplicate skip, Transfer rule, reload/Clear, fits at 380 px) | DONE — v0.11.0 |
+| D-13 | Budget versus actual in the tab: `BUDGET_CATEGORIES`, `setLimit`, `budgetCompare` in `local.js`; `#up-budget` table with editable limits and LEFT/OVER/NO LIMIT; `progress[data-budget]` chart panel; every rule or limit change redraws the whole report | DONE — v0.12.0, `CHANGELOG.md` |
+| D-14 | Budget assertions: limit on uncategorised spend, rule learning moving the actual, refused `-5`, clearing with `0`, `localStorage` byte-identical, reload forgetting limits, scoped `progress` counts | DONE — `PASS · …, upload path, in-tab budget` |
+| D-15 | Documents: `AGENTS.md` amendment (in-browser processing permitted, records never committed), `ARCHITECTURE.md` §7–§8, `CHANGELOG.md` v0.12.0, `README.md`, `HANDOVER.md`, `TASKS.md` B-07 | DONE — v0.12.0 |
+| D-16 | Prepared, not built: authenticated Supabase storage from the same page (bearer session + CORS allowlist, one `connect-src` origin, token in memory) | BLOCKED on B-07 — owner decisions; nothing may enter `docs/` before they are answered |
+| D-17 | Extended-export overlap in the in-tab reader: a longer export of an already-imported period is refused as `opening_mismatch` instead of having the overlapping days trimmed and only the new days appended (the engine the hosted dashboard runs trims overlap, `CHANGELOG.md` v0.10.0) | TODO — decide whether the port should match; pinned by a synthetic fixture before any change |
+
+### 7.1 Findings from v0.11.0 and v0.12.0
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-32 | Re-uploading an *extended* Amex export that repeats already-imported rows is refused as `opening_mismatch` in the in-tab reader (it opens at the earlier declared balance), where the hosted engine trims the overlap and appends only the new day | Recorded as D-17; not changed in v0.12.0 — a behaviour change needs its own synthetic fixture and test first |
+| F-33 | `progress` elements exist on the synthetic demo page as well, so counting `progress` page-wide mixed the demo's two bars into the budget assertion | The budget assertions scope every count to `#up-charts progress[data-budget]` |
+| F-34 | `confirmIntake` reports its per-file verdict in `files[]` (`outcome`, `reason`), leaving `accepted`/`skipped` empty on a duplicate re-upload | Tests read `files[].reason === 'duplicate_file'`; the report rendering already reads `files` |
+| F-35 | A scratch harness loading `docs/assets/local.js` in Node failed until it sliced from `const ENG=` — the file has top-level code above the `ENG` IIFE | The scratch scripts (outside both repositories) slice from `const ENG=`; no repository file is affected |
+

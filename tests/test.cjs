@@ -203,6 +203,42 @@ await has('Category review · 3','#up-report');await has('Learned rules · 0','#
 await p.selectOption('select[aria-label="Category for AMEX PAYMENT"]','Transfer')
 await has('Category review · 2','#up-report');await has('Learned rules · 1','#up-report')
 await has('£1,942.06','#up-report');await has('97%','#up-report');await fits()
+// Budget versus actual: a monthly limit typed here is integer pennies in this tab's session and
+// nowhere else. With no limit the chart panel says so; a limit on a category with no categorised
+// spending is a limit, not a zero guess; teaching the rule moves the row and both plan figures follow.
+{const stored=await p.evaluate(()=>JSON.stringify(localStorage))
+ await has('Budget versus actual','#up-report');await has('NO LIMIT','#up-report')
+ await has('No category budget set yet','#up-charts')
+ await p.fill('#up-lim0','30');await p.press('#up-lim0','Enter')
+ await has('Monthly budget for Groceries set to £30.00','#up-status')
+ await has('LEFT £30.00','#up-report');await has('Groceries · left £30.00','#up-charts')
+ await has('£0.00 / £30.00','#up-charts')
+ {const b=await p.evaluate(()=>{const l=ENG.loadLedger(up.session),bc=ENG.budgetCompare(up.session,l)
+   return {cats:ENG.BUDGET_CATEGORIES,set:bc.set,limit:bc.limitTotal,actual:bc.actualTotal,
+    remaining:bc.remainingTotal,spend:bc.spendTotal,month:bc.monthFrom+' → '+bc.monthTo,
+    last:bc.previousMonth.from+' → '+bc.previousMonth.to,row:bc.rows[0]}})
+  assert.deepStrictEqual(b.cats,['Groceries','Travel','Home','Dining','Other'])
+  assert.deepStrictEqual([b.set,b.limit,b.actual,b.remaining,b.spend],[1,3000,0,3000,5794])
+  assert.equal(b.month,'2026-08-01 → 2026-08-26');assert.equal(b.last,'2026-07-01 → 2026-07-31')
+  assert.deepStrictEqual([b.row.category,b.row.limit,b.row.actual,b.row.over],[ 'Groceries',3000,0,false])}
+ await p.selectOption('select[aria-label="Category for SAINSBURYS S/MKTS"]','Groceries')
+ await has('Category review · 1','#up-report');await has('Learned rules · 2','#up-report')
+ await has('OVER £15.60','#up-report');await has('Groceries · over £15.60','#up-charts')
+ await has('£45.60 / £30.00','#up-charts')
+ await p.fill('#up-lim1','20');await p.press('#up-lim1','Enter')
+ await has('Monthly budget for Travel set to £20.00','#up-status');await has('LEFT £20.00','#up-report')
+ await has('Overall monthly limit · 2 set','#up-report');await has('£50.00','#up-budget')
+ await has('+£4.40','#up-budget');assert.equal(await p.locator('#up-charts progress[data-budget]').count(),2)
+ // An amount the engine refuses changes nothing at all.
+ await p.fill('#up-lim1','-5');await p.press('#up-lim1','Enter')
+ await has('Nothing changed · Invalid pounds amount','#up-status')
+ await has('Overall monthly limit · 2 set','#up-report');await has('£50.00','#up-budget')
+ // Emptying a limit removes it; the panel and the totals are redrawn without it.
+ await p.fill('#up-lim1','');await p.press('#up-lim1','Enter')
+ await has('No budget for Travel any more','#up-status');await has('Overall monthly limit · 1 set','#up-report')
+ await has('NO LIMIT','#up-report');assert.equal(await p.locator('#up-charts progress[data-budget]').count(),1)
+ assert.equal(await p.evaluate(()=>JSON.stringify(localStorage)),stored,'a budget limit is stored nowhere')
+ await fits()}
 // A reload forgets the whole session: the tab holds its rows in memory and nowhere else.
 await p.reload()
 await has('Nothing is imported in this tab yet','#up-report')
@@ -214,6 +250,9 @@ await p.setInputFiles('#up-files',[upFile('amex.csv',AMEX),upFile('bank.csv',BAN
 await has('2 files read · 1 would import · 1 needs an opening balance','#up-status')
 await p.fill('#up-open0','0');await p.click('#up-check');await has('2 files read · 2 would import','#up-status')
 await p.click('#up-confirm');await has('Imported 2 statements','#up-status');await has('£2,880.92','#up-report')
+// The reload forgot the budget limits with the rest of the session.
+await has('Overall monthly limit · 0 set','#up-report');await has('NO LIMIT','#up-report')
+await has('No category budget set yet','#up-charts')
 await p.click('#up-clear');await has('Cleared. Every row read in this tab is gone.','#up-status')
 await has('Nothing is imported in this tab yet','#up-report')
 assert.equal(await p.locator('#up-charts svg').count(),0);assert.equal(await p.locator('#up-files-list *').count(),0)
@@ -249,6 +288,6 @@ await p.setViewportSize({width:1280,height:900});await p.reload()
 await has('12 reconciled','#history');await fits()
 await p.click('#map summary');await fits()
 if(process.env.MAP_OUTPUT)await p.locator('#map').screenshot({path:process.env.MAP_OUTPUT})
-console.log('PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register, upload path')
+console.log('PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register, upload path, in-tab budget')
 }finally{server.close();await browser.close()}
 })()

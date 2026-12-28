@@ -54,3 +54,9 @@ h3{font-size:16px;margin:18px 0 6px}
 .ufile .kv b{white-space:normal;text-align:right}
 #up-files-list{margin-top:10px}
 #upload .row input[type=file]{min-width:0}
+
+/* v0.12.0 · budget versus actual in the in-tab report */
+progress.over{accent-color:#c05050}
+#up-budget td{padding-top:5px;padding-bottom:5px}
+#up-budget input[type=number]{width:104px}
+#up-budget .kv{margin-top:2px}

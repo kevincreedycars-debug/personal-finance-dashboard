@@ -8,11 +8,11 @@
 <header><h1>Read your statements</h1></header>
 <p class="banner primary"><b>Your files are read here, in this tab, and nowhere else.</b> Choose your American Express and bank CSV exports together. The layout, the account, the balances and the reports are worked out in this browser by the same deterministic engine the private dashboard uses. Nothing is sent to a server, nothing is written to this browser’s storage, and closing or reloading the tab forgets every row.</p>
 <article id=upload><h2>Upload statements</h2>
-<p>Choose the exports together — one upload can carry several files. Each file is read on its own: the layout it matches and the evidence for that, the account it belongs to, the period and the balances it states, and what an import would do. A file that cannot be read is refused in the reader’s own words and never blocks another.</p>
+<p>Choose the exports together — one upload can carry several files. Each file is read on its own: the layout it matches and the evidence for that, the account it belongs to, the period and the balances it states, and what an import would do. A file that cannot be read is refused in the reader’s own words and never blocks another. After <b>Confirm and save</b>, the report below sets the imported rows against the monthly category budgets you type in this tab and redraws itself whenever a rule or a limit changes.</p>
 <div class=row><label for=up-files>Statement files</label><input type=file id=up-files multiple accept=".csv,text/csv"></div>
 <div class=row><button id=up-check>Check statements</button><button id=up-confirm disabled>Confirm and save</button><button id=up-clear>Clear this tab</button></div>
 <div id=up-status role=status></div>
-<small>Up to 12 CSV files, each up to 1,000,000 bytes. Check writes nothing: the summary is what an import would do. Confirm saves the statements into this tab’s memory only — reload and they are gone.</small>
+<small>Up to 12 CSV files, each up to 1,000,000 bytes. Check writes nothing: the summary is what an import would do. Confirm saves the statements into this tab’s memory only — reload and they are gone, and so are the budget limits you type.</small>
 <div id=up-files-list></div></article>
 <div class=row><label for=up-period>Report period</label><select id=up-period aria-label="Reporting period for the statements imported here"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></div>
 <div id=up-report></div>
