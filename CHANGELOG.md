@@ -3,6 +3,69 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.11.0 · 2026-12-28 · The public page reads your own statement exports in this tab
+
+The public GitHub Pages page is no longer only a synthetic demonstration. It now opens with
+**Read your statements**: choose American Express card and bank CSV exports together, **Check statements**
+writes nothing and reports per file the layout it matched and the evidence for that, the account and its
+basis (card / cash), the period and the balances it states, and what an import would do — `WOULD IMPORT`,
+`NEEDS OPENING`, `SKIPPED` or `REFUSED` — with a card export that carries no running balance asking for the
+one opening figure (`enter what Amex/Platinum stood at on 2026-08-20 in pennies`). **Confirm and save**
+appends to a ledger held in the tab's memory only, and the report below renders income, expenditure, net
+savings, savings rate, weekly and monthly wealth change, a this-week-versus-last-week explanation with its
+drivers, the category review queue, learned rules and six charts (savings accumulation, income versus
+expenditure, debt reduction, spending by category, budget versus actual, net worth over time) for five
+reporting periods. The synthetic demonstration keeps working unchanged, demoted into a foldable
+`<details id=demo open>` below the real path.
+
+Everything is computed in the browser by `docs/assets/local.js`, a port of the private `engine/` — the same
+intake (recognition, unknown opening balances, duplicate digests, overlapping periods), the same all-or-
+nothing stage boundary, the same integer pennies and the same golden figures, so the two implementations
+can only agree if both suites pass. **Nothing leaves the tab**: no network request beyond the four
+same-origin assets, no `localStorage`, no server; reloading or **Clear this tab** forgets every row. A
+`Transfer` rule set in the review queue takes card repayments and internal moves out of both income and
+spending. No debt balance is recorded here, so the charts say so and "Net worth" equals cash.
+
+Added (public repository):
+- `docs/assets/local.js`: integer-penny money helpers, the Amex card and bank CSV readers with per-layout
+  evidence, recognition and account proposal, duplicate-digest and overlap detection, `stage`/`importInto`
+  with review rows and per-description rules, `summary`/`totalBalance`/`accountCoverage` for the five
+  periods, `setRule`, and `debtAt`/`netWorthTrend` for the trend charts (`VIEWBOX`, `MAX_FILES`, `LIMITS`
+  and `REASON` exported alongside).
+- `docs/assets/app.js`: the upload block — `up` state, `h()` DOM builder, `upRequest`/`upCheck`/`upConfirm`,
+  `upCard`, `renderUpload`, `renderUpReport`, `upCharts`, `upAccountRow`, `upPick`, `upTable`, the clear
+  handler and the report-period change handler — mounted ahead of the demo, which is untouched.
+- `docs/index.html`: `#upload` first, a `nav` (Upload / Report / Progress / Demo / System map),
+  `#up-report`, `#up-charts`, the report-period `select#up-period`, the demo wrapped in
+  `<details id=demo open>`, the owner-dashboard entry kept below the report, and the system map in
+  `<details id=map>`.
+- `docs/assets/site.css`: `#status,#up-status`, `.ufile`, `#up-files-list`, and `.ufile .kv b`
+  (`white-space:normal;text-align:right`) so long account names wrap instead of overflowing at 380 px.
+- `tests/test.cjs`: the upload suite — refusals (an empty file and a CSV whose running balance does not add
+  up, both `REFUSED` in the reader's own words while the other two files still check), Check →
+  Confirm, page-versus-engine figure parity (`£2,880.92` cash, `£2,000.00` income, `£119.08` expenditure,
+  `£1,880.92` net, `94%`, `-£57.94` Amex), the five periods, SVG `viewBox` geometry, no `localStorage`
+  write, duplicate re-upload reported `SKIPPED`, the Transfer rule through
+  `select[aria-label="Category for AMEX PAYMENT"]` (`Category review · 2` → `Learned rules · 1`,
+  `£1,942.06`, `97%`), reload and Clear both forgetting the rows, no extra network requests, and `fits()`
+  at 380×850 — plus the `#demo` fold and the `#up-report` empty state.
+
+Changed (public repository):
+- `README.md`: a **Read your own statements in this tab** section, and the trust-boundary paragraph now says
+  the upload section keeps rows in memory only while the published files still contain no real data.
+- `HANDOVER.md`: the v0.11.0 state, the new page's entry in §1, four §3 evidence rows, a §4 note on the
+  in-memory upload path, the §5 resume commands and a new first step in §6 (try the public page with your
+  own exports — zero risk, nothing stored). One earlier sentence in §6 repeated a bank export filename that
+  carries an account number; it now describes that export without the digits (the digits remain in the Git
+  history of earlier commits, which was not rewritten).
+
+Verified: `npm test` → `PASS · project path, isolation, overview, periods, charts, accounts, imports,
+review, budget, debt, persistence, reset, backup restore, progress register, upload path`; scratch scripts
+(`%TEMP%`) that drive the engine port directly (`pf-parity.mjs`, `pf-parity2.mjs`, `pf-parity3.mjs`,
+`pf-up.cjs`) and the page in Chromium (`pf-ui4.cjs`) print `PARITY OK` / `PARITY2 OK` / `PARITY3 OK` with
+zero page errors and only the four same-origin requests. Not attempted: reading a real statement through
+this page (B-04 still needs the owner's own export), and no real data was used anywhere.
+
 ## v0.10.0 · 2026-12-27 · Owner password sign-in, historical spreadsheets imported, overlap trimming, reports
 
 The hosted dashboard (Supabase Edge Function `pf`, private repository) is now usable end to end by the

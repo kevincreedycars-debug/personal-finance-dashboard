@@ -18,6 +18,14 @@ assert.equal((await p.request.get(base+'README.md')).status(),404)
 const has=async (s,l='#overview')=>{for(let i=0;i<25;i++){if((await p.innerText(l)).includes(s))return;await p.waitForTimeout(120)}assert.fail('"'+s+'" not found in '+l)}
 const fits=async()=>assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
 const pageText=l=>p.innerText(l)
+// The page leads with the owner's own statements; the synthetic demo sits in a details element the
+// reader can fold away, and nothing above it needs a server.
+assert.deepEqual(await p.locator('.nav a').allInnerTexts(),['Upload','Report','Progress','Demo','System map'])
+assert.equal(await p.locator('article#upload h2').innerText(),'Upload statements')
+assert(await p.evaluate(()=>document.querySelector('#demo').open===true))
+await p.click('#demo summary');assert(await p.evaluate(()=>document.querySelector('#demo').open===false));await p.click('#demo summary')
+assert.equal(await p.locator('#up-confirm').isDisabled(),true)
+await has('Nothing is imported in this tab yet','#up-report')
 // System map still opens on a phone and the copy still carries the owner check.
 await p.click('#map summary');await has('owner check on every request','#map');await fits();await p.click('#map summary')
 // Financial overview: headline figures, period metrics and the weekly explanation.
@@ -115,6 +123,104 @@ await has('Duplicates blocked this session','#recon')
 {const m=(await p.innerText('#recon')).match(/Duplicates blocked this session\s*(\S+)/);assert(m&&m[1]==='2',JSON.stringify(m&&m[0]))}// one Repeated-week rejection during validation plus this duplicate
 assert.deepEqual(errors,[])
 assert.deepEqual(requests.sort(),[base,base+'assets/app.js',base+'assets/local.js',base+'assets/site.css'])
+// Statements read in this tab: the public port of the private engine (docs/assets/local.js). The
+// exports below are written here, synthetic, and read in the page's memory only — no storage, no
+// request, and a reload forgets every row. An Amex card CSV with a preamble and a card column; a
+// bank CSV with debit, credit and a running balance; an empty file; a balance that does not walk.
+const cvs=(...lines)=>lines.join('\n'), upFile=(name,text)=>({name,mimeType:'text/csv',buffer:Buffer.from(text)})
+const AMEX=cvs('American Express card statement export','Card holder: K TEST','Date,Description,Amount,Card,Reference',
+ '25/08/2026,AMAZON MKTPLACE PMTS,12.34,Platinum,AT2001','26/08/2026,SAINSBURYS S/MKTS,45.60,Platinum,AT2002')
+const BANK=cvs('Halifax current account 12345678','Date,Description,Debit,Credit,Balance',
+ '25/08/2026,AMEX PAYMENT,61.14,0.00,938.86','26/08/2026,SALARY ACME LTD,0.00,2000.00,2938.86')
+const BADBAL=cvs('Date,Description,Debit,Credit,Balance','25/08/2026,COFFEE,3.20,0.00,100.00','26/08/2026,TEA,2.10,0.00,97.00')
+// A file that cannot be read is refused in the reader's own words and never blocks another.
+await p.setInputFiles('#up-files',[upFile('empty.csv',''),upFile('badbal.csv',BADBAL),upFile('amex.csv',AMEX),upFile('bank.csv',BANK)])
+await has('4 files read · 1 would import · 1 needs an opening balance · 2 refused','#up-status')
+await has('REFUSED','#up-files-list');await has('The file is empty','#up-files-list')
+await has('does not walk with the amounts','#up-files-list')
+await has('NEEDS OPENING','#up-files-list');await has('WOULD IMPORT','#up-files-list')
+await has('American Express card CSV export','#up-files-list')
+await has('one Amount column and the file names American Express','#up-files-list')
+await has('Halifax/Acct-5678','#up-files-list');await has('AMEX PAYMENT','#up-files-list')
+await fits()
+// Check writes nothing: the card export states no running balance, so the card asks what the account
+// stood at before the period, in pounds, and remembers the answer across a re-check.
+await p.setInputFiles('#up-files',[upFile('amex.csv',AMEX),upFile('bank.csv',BANK)])
+await has('2 files read · 1 would import · 1 needs an opening balance','#up-status')
+await has('stood at on 2026-08-24','#up-files-list');await has('£1,000.00 → £2,938.86','#up-files-list')
+await p.fill('#up-open0','0');await p.click('#up-check')
+await has('2 files read · 2 would import','#up-status');assert.equal(await p.locator('#up-confirm').isDisabled(),false)
+await has('£0.00 → -£57.94','#up-files-list');assert.equal(await p.locator('#up-open0').count(),0)
+// Confirm imports both statements into this tab's memory and the report shows the engine's figures.
+await p.click('#up-confirm');await has('Imported 2 statements · held in this tab only','#up-status')
+for(const t of ['Imported in this tab','2026-08-25 → 2026-08-26 · 2 statements · 4 rows · 2 accounts','Cash across the imported accounts',
+ '£2,880.92','£119.08','£1,880.92','94%','+£1,880.92','— none recorded'])
+ await has(t,'#up-report')
+for(const t of ['American Express Platinum','Credit card','-£57.94','Halifax account 5678','Cash account','£2,938.86'])
+ await has(t,'#up-report')
+for(const t of ['Amex/Platinum/2026-08-25','Halifax/Acct-5678/2026-08-25','£1,000.00 → £2,938.86'])
+ await has(t,'#up-report')
+// The same figures, read straight from the engine: the page adds layout and no arithmetic of its own.
+{const got=await p.evaluate(()=>{const l=ENG.loadLedger(up.session),sm=ENG.summary(l,0)
+ return {keys:l.map(s=>s.key),rows:l.flatMap(s=>s.rows).length,cash:ENG.totalBalance(l),
+  income:sm.s.income,spend:sm.s.spend,net:sm.s.net,start:sm.start,t:sm.t,
+  accounts:ENG.accountCoverage(up.session).map(a=>[a.key,a.kind,a.opening,a.openingKnown]),
+  trend:ENG.netWorthTrend({ledger:l,debts:{},start:sm.first,t:sm.t}).values}})
+ assert.deepStrictEqual(got.keys,['Amex/Platinum/2026-08-25','Halifax/Acct-5678/2026-08-25'])
+ assert.deepStrictEqual({rows:got.rows,cash:got.cash,income:got.income,spend:got.spend,net:got.net},
+  {rows:4,cash:288092,income:200000,spend:11908,net:188092})
+ assert.deepStrictEqual([got.start,got.t],['2026-08-20','2026-08-26'])
+ assert.deepStrictEqual(got.accounts,[['Amex/Platinum','liability',0,true],['Halifax/Acct-5678','cash',100000,true]])
+ assert.deepStrictEqual(got.trend,[100000,92652,288092])}
+// The reporting periods are the demo's five, and each one restates the same imported rows.
+assert.deepEqual(await p.locator('#up-period option').allInnerTexts(),['Week to date','Month to date','Rolling 30 days','Year to date','Lifetime'])
+await p.selectOption('#up-period',{index:3})
+await has('Income less spending over 2026-01-01 → 2026-08-26','#up-report');await has('Spending by category · Year to date','#up-charts')
+await p.selectOption('#up-period',{index:4});await has('Income less spending over 2026-08-25 → 2026-08-26','#up-report')
+await p.selectOption('#up-period',{index:0});await has('Income less spending over 2026-08-20 → 2026-08-26','#up-report')
+// Charts drawn from the imported rows inside their viewBox.
+assert.equal(await p.locator('#up-charts svg').count(),2)
+{const geo=await p.locator('#up-charts svg').evaluateAll(list=>list.map(svg=>{
+  const vb=svg.getAttribute('viewBox').split(' ').map(Number)
+  return {vb,label:svg.getAttribute('aria-label'),shapes:[...svg.querySelectorAll('polyline')].map(el=>Array.from(el.points,p=>[p.x,p.y])).flat()
+   .concat([...svg.querySelectorAll('rect')].map(r=>['x','y','width','height'].map(k=>Number(r.getAttribute(k)))).flatMap(([x,y,w,h])=>[[x,y],[x+w,y+h]]))}}))
+ assert.deepEqual(geo.map(s=>s.vb.join(' ')),['0 0 640 110','0 0 640 110'])
+ assert.deepEqual(geo.map(s=>s.label),['Cash over the imported period','Income and expenditure by week'])
+ for(const s of geo)assert(s.shapes.length>1&&s.shapes.every(([x,y])=>Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&x<=640&&y>=0&&y<=110),'upload chart geometry outside viewBox')}
+for(const t of ['Cash across the imported accounts','Income versus expenditure','Spending by category · Week to date','1 weekly bucket over 2026-08-24 → 2026-08-26'])
+ await has(t,'#up-charts')
+await fits()
+// Nothing the files carried was written to this browser's storage.
+assert.doesNotMatch(await p.evaluate(()=>JSON.stringify(localStorage)),/Amex|SAINSBURYS|Halifax/)
+// The same files again are skipped by their digest, and the report is untouched.
+await p.setInputFiles('#up-files',[upFile('amex.csv',AMEX),upFile('bank.csv',BANK)])
+await has('2 files read · 0 would import · 2 skipped','#up-status');await has('SKIPPED','#up-files-list')
+await has('This exact file is already imported','#up-files-list')
+assert.equal(await p.locator('#up-confirm').isDisabled(),true);await has('£2,880.92','#up-report')
+// A category taught in this tab is an exact description match: a Transfer rule takes the card
+// repayment out of income and expenditure without touching a single imported row.
+await has('Category review · 3','#up-report');await has('Learned rules · 0','#up-report')
+await p.selectOption('select[aria-label="Category for AMEX PAYMENT"]','Transfer')
+await has('Category review · 2','#up-report');await has('Learned rules · 1','#up-report')
+await has('£1,942.06','#up-report');await has('97%','#up-report');await fits()
+// A reload forgets the whole session: the tab holds its rows in memory and nowhere else.
+await p.reload()
+await has('Nothing is imported in this tab yet','#up-report')
+assert.equal((await p.innerText('#up-status')).trim(),'');assert.equal(await p.locator('#up-files-list *').count(),0)
+assert.equal(await p.locator('#up-charts *').count(),0);assert.equal(await p.locator('#up-confirm').isDisabled(),true)
+await has('12 reconciled','#history')
+// So the same files import again — the digest went with the session — and Clear forgets them too.
+await p.setInputFiles('#up-files',[upFile('amex.csv',AMEX),upFile('bank.csv',BANK)])
+await has('2 files read · 1 would import · 1 needs an opening balance','#up-status')
+await p.fill('#up-open0','0');await p.click('#up-check');await has('2 files read · 2 would import','#up-status')
+await p.click('#up-confirm');await has('Imported 2 statements','#up-status');await has('£2,880.92','#up-report')
+await p.click('#up-clear');await has('Cleared. Every row read in this tab is gone.','#up-status')
+await has('Nothing is imported in this tab yet','#up-report')
+assert.equal(await p.locator('#up-charts svg').count(),0);assert.equal(await p.locator('#up-files-list *').count(),0)
+assert.equal(await p.locator('#up-confirm').isDisabled(),true)
+assert.deepEqual(errors,[])
+assert.deepEqual([...new Set(requests)].sort(),[base,base+'assets/app.js',base+'assets/local.js',base+'assets/site.css'],'the upload path adds no request')
+await fits()
 // Debt snapshot, backup, reload persistence, reset and restore.
 await p.fill('#debt','750');await p.click('#owed button');await has('£750.00','#wealth')
 let [backup]=await Promise.all([p.waitForEvent('download'),p.click('#backup')])
@@ -143,6 +249,6 @@ await p.setViewportSize({width:1280,height:900});await p.reload()
 await has('12 reconciled','#history');await fits()
 await p.click('#map summary');await fits()
 if(process.env.MAP_OUTPUT)await p.locator('#map').screenshot({path:process.env.MAP_OUTPUT})
-console.log('PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register')
+console.log('PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt, persistence, reset, backup restore, progress register, upload path')
 }finally{server.close();await browser.close()}
 })()

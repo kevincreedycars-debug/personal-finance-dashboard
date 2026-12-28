@@ -1,6 +1,6 @@
 
 *{box-sizing:border-box}body{background:#f3f5ef;color:#163c36;font:16px/1.55 system-ui;margin:auto;padding:4vw;max-width:1120px}header,section,.row{display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-article{background:white;border-radius:20px;padding:24px;margin:10px 0;min-width:0;flex:1 1 310px}aside{background:#123f38;color:white;padding:26px;border-radius:22px;margin:20px 0 10px}h1,h2,p{margin:6px 0 12px}h1{letter-spacing:-1.5px;font-size:clamp(28px,5vw,44px)}h2{font-size:20px}strong{font-size:29px;display:block;letter-spacing:-1px}small{font-size:14px}button,input,select{font:inherit;padding:8px;border:1px solid #bbcfc6;border-radius:10px;background:white;color:inherit;max-width:100%}button{cursor:pointer;background:#c7f28c;border:0;padding:9px 16px}input[type=number]{width:116px}progress{width:100%;accent-color:#17806a}section{align-items:stretch}aside strong{color:#cff799}.row{border-top:1px solid #e6ede7;padding:9px 0;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:650}#status{color:#963713;font-weight:bold}code{font-size:13px}
+article{background:white;border-radius:20px;padding:24px;margin:10px 0;min-width:0;flex:1 1 310px}aside{background:#123f38;color:white;padding:26px;border-radius:22px;margin:20px 0 10px}h1,h2,p{margin:6px 0 12px}h1{letter-spacing:-1.5px;font-size:clamp(28px,5vw,44px)}h2{font-size:20px}strong{font-size:29px;display:block;letter-spacing:-1px}small{font-size:14px}button,input,select{font:inherit;padding:8px;border:1px solid #bbcfc6;border-radius:10px;background:white;color:inherit;max-width:100%}button{cursor:pointer;background:#c7f28c;border:0;padding:9px 16px}input[type=number]{width:116px}progress{width:100%;accent-color:#17806a}section{align-items:stretch}aside strong{color:#cff799}.row{border-top:1px solid #e6ede7;padding:9px 0;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:650}#status,#up-status{color:#963713;font-weight:bold}code{font-size:13px}
 
 
 .flow{background:#f3f5ef;padding:14px;border-radius:16px;text-align:center;margin:12px 0}
@@ -42,3 +42,15 @@ td b{font-size:15px}
 h3{font-size:16px;margin:18px 0 6px}
 .hint{font-size:14px;color:#4a6f66}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+
+/* v0.11.0 · statements read in this tab: one card per chosen file */
+#up-status{margin:6px 0}
+.ufile{border-top:1px solid #e6ede7;padding:10px 0}
+.ufile:first-child{border-top:0}
+.ufile p{margin:4px 0}
+.ufile .row{border-top:0;padding:4px 0}
+.ufile .kv{border-top:0;padding:3px 0}
+.ufile input{min-width:0}
+.ufile .kv b{white-space:normal;text-align:right}
+#up-files-list{margin-top:10px}
+#upload .row input[type=file]{min-width:0}

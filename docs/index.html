@@ -3,11 +3,25 @@
 <title>Personal finance</title>
 
 <link rel="stylesheet" href="./assets/site.css"><body>
-<header class=top><b>◒　PERSONAL FINANCE</b><small>Synthetic GBP only · v<span id=version>—</span></small></header>
-<nav class=nav aria-label="Sections"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#charts">Charts</a><a href="#import">Import</a><a href="#budget">Budget</a><a href="#progress">Progress</a><a href="#data">Data</a><a href="#map">System map</a></nav>
+<header class=top><b>◒　PERSONAL FINANCE</b><small>Your exports, read in this tab · v<span id=version>—</span></small></header>
+<nav class=nav aria-label="Sections"><a href="#upload">Upload</a><a href="#up-report">Report</a><a href="#progress">Progress</a><a href="#demo">Demo</a><a href="#map">System map</a></nav>
+<header><h1>Read your statements</h1></header>
+<p class="banner primary"><b>Your files are read here, in this tab, and nowhere else.</b> Choose your American Express and bank CSV exports together. The layout, the account, the balances and the reports are worked out in this browser by the same deterministic engine the private dashboard uses. Nothing is sent to a server, nothing is written to this browser’s storage, and closing or reloading the tab forgets every row.</p>
+<article id=upload><h2>Upload statements</h2>
+<p>Choose the exports together — one upload can carry several files. Each file is read on its own: the layout it matches and the evidence for that, the account it belongs to, the period and the balances it states, and what an import would do. A file that cannot be read is refused in the reader’s own words and never blocks another.</p>
+<div class=row><label for=up-files>Statement files</label><input type=file id=up-files multiple accept=".csv,text/csv"></div>
+<div class=row><button id=up-check>Check statements</button><button id=up-confirm disabled>Confirm and save</button><button id=up-clear>Clear this tab</button></div>
+<div id=up-status role=status></div>
+<small>Up to 12 CSV files, each up to 1,000,000 bytes. Check writes nothing: the summary is what an import would do. Confirm saves the statements into this tab’s memory only — reload and they are gone.</small>
+<div id=up-files-list></div></article>
+<div class=row><label for=up-period>Report period</label><select id=up-period aria-label="Reporting period for the statements imported here"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></div>
+<div id=up-report></div>
+<div id=up-charts></div>
+<p class=banner id=private-entry hidden><b>The hosted owner dashboard keeps your ledger between visits.</b> <a class=cta id=private-link rel=noopener>Open the owner dashboard →</a> Sign in with your owner password. That dashboard stores your statements on its own origin; this page keeps nothing.</p>
+<div id=progress></div>
+<details id=demo open><summary>Synthetic demonstration · mock statements generated in this browser</summary>
 <header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
-<p class="banner primary" id=private-entry hidden><b>Your real dashboard is hosted separately.</b> <a class=cta id=private-link rel=noopener>Open the owner dashboard →</a> Sign in with your owner password (set once with a one-time code), upload your bank and card statements, and your real figures update. This page stays a synthetic demonstration — nothing real is entered here.</p>
-<p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs on this page.</p>
+<p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs in this demonstration.</p>
 <small id=saved role=status></small>
 <div id=overview></div>
 <div id=accounts></div>
@@ -22,8 +36,9 @@
 <h3>Reconciliation status</h3><div id=recon></div>
 <small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
 <div id=budget></div>
-<div id=progress></div>
 <article id=data><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article>
+<p>Demo only · Shared origin storage · No authentication. Never select real statements in this demonstration.</p><div id=history></div>
+</details>
 <details id=map><summary>View system map · built and planned</summary>
 <section>
 <article><h2>Public shell → local browser</h2>
@@ -51,5 +66,6 @@
 <small>Later · business income enters through its own adapter. </small>
 <div class=flow><div class=stop><b>DISCONNECTED</b>External dashboard<br>Nothing shared</div></div></article>
 </section>
-</details><p>Demo only · Shared origin storage · No authentication. Never select real statements.</p><div id=history></div>
+</details>
+<p class=hint>Public repository · no authentication · one page, no server. Statements you choose above are read in this tab's memory and are never stored or sent anywhere.</p>
 <script src="./assets/local.js"></script><script src="./assets/app.js"></script></body></html>
