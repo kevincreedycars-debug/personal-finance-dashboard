@@ -49,7 +49,15 @@ Verified: `npm test` exit 0 → `PASS · reference fixture self-check`, `PASS ·
 (engine/ lives in the private repository; tests/test.cjs compares the browser against this fixture)`,
 `PASS · project path, isolation, overview, periods, charts, accounts, imports, review, budget, debt,
 persistence, reset, backup restore, progress register, upload path, in-tab budget`; zero page errors, four
-same-origin requests, no `localStorage` write. No real data was used: every fixture is synthetic.
+same-origin requests, no `localStorage` write. Committed `d7ba83f` and pushed to `main`; the rebuilt Pages site
+was then checked live from a scratch Playwright script (outside both repositories, `C:\Users\Public\pf-live-12.cjs`):
+register `0.12.0`, B-07 listed in the progress tab, the upload → check → confirm path with two synthetic fixtures
+(`Imported 2 statements · held in this tab only`, `£2,880.92`), a `Groceries` limit giving `LEFT £30.00` and one
+bar, a learned rule turning it into `OVER £15.60`, a second limit on `Travel` (`Overall monthly limit · 2 set`,
+`+£4.40`, two bars), `-5` refused with `Nothing changed · Invalid pounds amount` leaving both limits in place,
+`localStorage` free of every description, account name and category, a reload forgetting the rows, zero page
+errors, the same four same-origin files per load and no horizontal overflow at 380 px. The published CSP is
+unchanged (`default-src 'none'`, no `connect-src`). No real data was used: every fixture is synthetic.
 
 ## v0.11.0 · 2026-12-28 · The public page reads your own statement exports in this tab
 
