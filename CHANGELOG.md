@@ -54,7 +54,9 @@ Changed:
 Verified:
 - Private suite: 62 PASS, 1 SKIP (the pg live half without `PF_PG_URL`), exit 0 — including the new
   username/bearer assertions (`tests/auth.test.cjs`, `tests/intake.test.cjs`), the recurring detector
-  (`tests/m5.test.cjs`) and the card-overlap case pinning D-17 (`tests/intake.test.cjs`).
+  (`tests/m5.test.cjs`) and the card-overlap case pinning D-17 (`tests/intake.test.cjs`). One intermittent
+  failure the run exposed — two codes issued in the same millisecond tying on `created_at` (F-41) — was
+  fixed in `db/auth.mjs` with strictly increasing timestamps, re-tested 5×, and redeployed.
 - Public suite: `npm test` exit 0 — `PASS · project path, isolation, overview, periods, charts, accounts,
   imports, review, budget, debt, persistence, reset, backup restore, progress register, upload path, in-tab budget`.
 - Edge Function redeployed (`tools/deploy-edge.cjs`, exit 0); live checks through the private credential
