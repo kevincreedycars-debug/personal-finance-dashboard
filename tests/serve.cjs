@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path')
-const routes=new Map([['','text/html'],['index.html','text/html'],['assets/app.js','text/javascript'],['assets/local.js','text/javascript'],['assets/site.css','text/css']])
+const routes=new Map([['','text/html'],['index.html','text/html'],['assets/app.js','text/javascript'],['assets/local.js','text/javascript'],['assets/cloud.js','text/javascript'],['assets/site.css','text/css']])
 const root=path.join(__dirname,'../docs')
-const expected=['.nojekyll','assets','assets/app.js','assets/local.js','assets/site.css','index.html']
+const expected=['.nojekyll','assets','assets/app.js','assets/cloud.js','assets/local.js','assets/site.css','index.html']
 const actual=fs.readdirSync(root,{recursive:true}).map(x=>x.replaceAll('\\','/')).sort()
 require('node:assert').deepStrictEqual(actual,expected)
 for(const file of actual)if(fs.lstatSync(path.join(root,file)).isSymbolicLink())throw Error('Unexpected symlink')

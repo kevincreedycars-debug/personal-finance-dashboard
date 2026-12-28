@@ -15,6 +15,7 @@
 !/docs/.nojekyll
 !/docs/assets/
 !/docs/assets/app.js
+!/docs/assets/cloud.js
 !/docs/assets/local.js
 !/docs/assets/site.css
 !/tests/

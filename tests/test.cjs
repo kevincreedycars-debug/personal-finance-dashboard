@@ -17,10 +17,32 @@ assert.equal((await p.request.get(base+'fixtures/River.csv')).status(),404)
 assert.equal((await p.request.get(base+'README.md')).status(),404)
 const has=async (s,l='#overview')=>{for(let i=0;i<25;i++){if((await p.innerText(l)).includes(s))return;await p.waitForTimeout(120)}assert.fail('"'+s+'" not found in '+l)}
 const fits=async()=>assert(await p.evaluate(()=>document.body.scrollWidth<=innerWidth))
+const openDev=async()=>{if(!await p.evaluate(()=>document.querySelector('#dev').open))await p.click('#dev summary')}
 const pageText=l=>p.innerText(l)
-// The page leads with the owner's own statements; the synthetic demo sits in a details element the
-// reader can fold away, and nothing above it needs a server.
-assert.deepEqual(await p.locator('.nav a').allInnerTexts(),['Upload','Report','Progress','Demo','System map'])
+// The page leads with the owner's sign-in gate and a seven-section dashboard. Nothing behind the
+// gate is shown, and nothing is fetched, until a live session exists: the only network boundary the
+// CSP allows is the one Supabase Edge Function origin, and this offline suite never calls it.
+assert.equal(await p.evaluate(()=>document.querySelector('meta[http-equiv="Content-Security-Policy"]').content),
+ 'default-src \'none\'; style-src \'self\'; script-src \'self\'; connect-src https://ykqwbtfcvvnzfyrvctsc.supabase.co; form-action \'none\'; base-uri \'none\'')
+assert.equal(await p.locator('#signin h1').innerText(),'Sign in')
+assert.equal(await p.locator('#signin-form label[for=si-user]').innerText(),'Username')
+assert.equal(await p.locator('#signin-form label[for=si-pass]').innerText(),'Password')
+assert.equal(await p.locator('#si-go').innerText(),'Sign in')
+assert.equal(await p.evaluate(()=>document.querySelector('#app').hidden),true)
+assert.equal(await p.locator('#signout').textContent(),'Sign out')
+assert.equal(await p.locator('#signout-all').textContent(),'Sign out everywhere')
+assert.deepEqual(await p.locator('.nav a').evaluateAll(list=>list.map(a=>a.textContent)),
+ ['Overview','Budget','Transactions','Accounts','Net Worth','Subscriptions','Upload Statements'])
+assert.equal(await p.locator('#upload-live h2').textContent(),'Upload latest statements')
+assert.equal(await p.locator('#cloud-upload').textContent(),'Upload latest statements')
+assert.equal(await p.evaluate(()=>localStorage.getItem('pf-live-session-v1')),null)
+for(const id of ['ov-tiles','budget-live-body','tx-body','accounts-body','worth-body','subs-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No financial record is rendered while signed out')
+await fits()
+// The synthetic demo, the in-tab reader, the system map and the progress register live in the
+// folded development section below the dashboard; nothing in it needs a server.
+assert.equal(await p.evaluate(()=>document.querySelector('#dev').open),false)
+await p.click('#dev summary')
+assert.equal(await p.evaluate(()=>document.querySelector('#dev').open),true)
 assert.equal(await p.locator('article#upload h2').innerText(),'Upload statements')
 assert(await p.evaluate(()=>document.querySelector('#demo').open===true))
 await p.click('#demo summary');assert(await p.evaluate(()=>document.querySelector('#demo').open===false));await p.click('#demo summary')
@@ -122,7 +144,7 @@ await p.setInputFiles('#files',pair);await p.locator('#status').filter({hasText:
 await has('Duplicates blocked this session','#recon')
 {const m=(await p.innerText('#recon')).match(/Duplicates blocked this session\s*(\S+)/);assert(m&&m[1]==='2',JSON.stringify(m&&m[0]))}// one Repeated-week rejection during validation plus this duplicate
 assert.deepEqual(errors,[])
-assert.deepEqual(requests.sort(),[base,base+'assets/app.js',base+'assets/local.js',base+'assets/site.css'])
+assert.deepEqual(requests.sort(),[base,base+'assets/app.js',base+'assets/cloud.js',base+'assets/local.js',base+'assets/site.css'])
 // Statements read in this tab: the public port of the private engine (docs/assets/local.js). The
 // exports below are written here, synthetic, and read in the page's memory only — no storage, no
 // request, and a reload forgets every row. An Amex card CSV with a preamble and a card column; a
@@ -239,8 +261,27 @@ await has('£1,942.06','#up-report');await has('97%','#up-report');await fits()
  await has('NO LIMIT','#up-report');assert.equal(await p.locator('#up-charts progress[data-budget]').count(),1)
  assert.equal(await p.evaluate(()=>JSON.stringify(localStorage)),stored,'a budget limit is stored nowhere')
  await fits()}
+// D-17: an extended card export that re-states the days already imported is trimmed in the tab too.
+// The opening typed for the first import no longer overrides the chain's own balance, so only the
+// new day is written and the chain still ties. A fresh engine session keeps this off the live one.
+{const ext=await p.evaluate(async AMEX=>{
+ const cvs=(...l)=>l.join('\n'),st=ENG.createSession()
+ const first=await ENG.confirmIntake(st,[{name:'amex.csv',text:AMEX,openingPennies:0}])
+ const extended=cvs('American Express card statement export','Card holder: K TEST','Date,Description,Amount,Card,Reference',
+  '25/08/2026,AMAZON MKTPLACE PMTS,12.34,Platinum,AT2001','26/08/2026,SAINSBURYS S/MKTS,45.60,Platinum,AT2002',
+  '27/08/2026,TFL TRAVEL CH,8.90,Platinum,AT2003')
+ const out=await ENG.confirmIntake(st,[{name:'amex-extended.csv',text:extended,openingPennies:0}])
+ const led=ENG.loadLedger(st)
+ return {first:first.accepted.length,files:out.files.map(f=>[f.outcome,f.reason,f.overlap?f.overlap.rows:null]),
+  accepted:out.accepted,rows:led.flatMap(s=>s.rows).length,chain:led.map(s=>[s.key,s.open,s.close])}
+},AMEX)
+ assert.equal(ext.first,1)
+ assert.deepStrictEqual(ext.files,[['accept',null,2]],'The two re-stated days are left out and counted')
+ assert.deepStrictEqual(ext.accepted,['Amex/Platinum/2026-08-27'])
+ assert.equal(ext.rows,3,'No row was imported twice')
+ assert.deepStrictEqual(ext.chain,[['Amex/Platinum/2026-08-25',0,-5794],['Amex/Platinum/2026-08-27',-5794,-6684]])}
 // A reload forgets the whole session: the tab holds its rows in memory and nowhere else.
-await p.reload()
+await p.reload();await openDev()
 await has('Nothing is imported in this tab yet','#up-report')
 assert.equal((await p.innerText('#up-status')).trim(),'');assert.equal(await p.locator('#up-files-list *').count(),0)
 assert.equal(await p.locator('#up-charts *').count(),0);assert.equal(await p.locator('#up-confirm').isDisabled(),true)
@@ -258,18 +299,19 @@ await has('Nothing is imported in this tab yet','#up-report')
 assert.equal(await p.locator('#up-charts svg').count(),0);assert.equal(await p.locator('#up-files-list *').count(),0)
 assert.equal(await p.locator('#up-confirm').isDisabled(),true)
 assert.deepEqual(errors,[])
-assert.deepEqual([...new Set(requests)].sort(),[base,base+'assets/app.js',base+'assets/local.js',base+'assets/site.css'],'the upload path adds no request')
+assert.deepEqual([...new Set(requests)].sort(),[base,base+'assets/app.js',base+'assets/cloud.js',base+'assets/local.js',base+'assets/site.css'],'the upload path adds no request')
+assert(requests.every(url=>!url.includes('ykqwbtfcvvnzfyrvctsc')),'nothing calls the hosted private origin while signed out')
 await fits()
 // Debt snapshot, backup, reload persistence, reset and restore.
 await p.fill('#debt','750');await p.click('#owed button');await has('£750.00','#wealth')
 let [backup]=await Promise.all([p.waitForEvent('download'),p.click('#backup')])
 let file={name:'demo.json',mimeType:'application/json',buffer:fs.readFileSync(await backup.path())}
 p.on('dialog',d=>d.accept())
-await p.reload()
+await p.reload();await openDev()
 await has('12 reconciled','#history');await has('£750.00','#wealth')
 assert.equal(await p.inputValue('#amount'),'100');assert.equal(await p.inputValue('#rule0'),'Home')
 assert.equal(await p.inputValue('#lim0'),'50');assert.equal(await p.inputValue('#lim1'),'200')
-await Promise.all([p.waitForEvent('load'),p.click('#clear')])
+await Promise.all([p.waitForEvent('load'),p.click('#clear')]);await openDev()
 await has('10 reconciled','#history');assert.equal(await p.inputValue('#lim0'),'')
 await p.setInputFiles('#restore',{...file,buffer:Buffer.from('{}')})
 await p.locator('#status').filter({hasText:'Invalid backup'}).waitFor()
@@ -284,7 +326,7 @@ for(let caps of [{Groceries:-5},{Study:100}]){
 await p.setInputFiles('#restore',file);await p.locator('#status').filter({hasText:'Backup restored'}).waitFor()
 await has('12 reconciled','#history');await has('£750.00','#wealth');await has('Category review · 0','#import')
 assert.equal(await p.inputValue('#lim0'),'50')
-await p.setViewportSize({width:1280,height:900});await p.reload()
+await p.setViewportSize({width:1280,height:900});await p.reload();await openDev()
 await has('12 reconciled','#history');await fits()
 await p.click('#map summary');await fits()
 if(process.env.MAP_OUTPUT)await p.locator('#map').screenshot({path:process.env.MAP_OUTPUT})

@@ -1,0 +1,513 @@
+// cloud.js — the owner's live dashboard on GitHub Pages: the front end for the private Supabase Edge
+// Function at API. Every financial record lives in the owner's Supabase database and is reached only
+// through that function. Sign-in posts the staging username and password to /api/session; Supabase
+// Auth decides, and the function returns a session token this page keeps in localStorage under KEY
+// so the owner stays signed in between visits. The token travels as `Authorization: Bearer …` (a
+// cookie set by the function's origin would be a third-party cookie in this page's fetches), and
+// every write carries the session's CSRF header. Nothing read from the owner's statements is stored
+// in this browser: rows, balances and reports are fetched into the tab's memory, drawn, and dropped
+// on sign-out or reload. The page is served under `connect-src` limited to that one origin.
+(()=>{
+'use strict'
+const API='https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf'
+const KEY='pf-live-session-v1'
+const $=id=>document.getElementById(id)
+const money=p=>new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(p/100)
+const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined&&text!==null)n.textContent=String(text);return n}
+const clear=n=>{while(n&&n.firstChild)n.removeChild(n.firstChild);return n}
+const kv=(parent,label,value)=>{const r=make('div','kv');r.append(make('span','',label),make('b','',value));parent.append(r);return r}
+const para=(parent,text,cls)=>{const p=make('p',cls||'',text);parent.append(p);return p}
+function table(parent,head,rows){
+ const wrap=make('div','scroll'),t=make('table'),thead=make('thead'),tr=make('tr')
+ for(const h of head)tr.append(make('th','',h))
+ thead.append(tr)
+ const tbody=make('tbody')
+ for(const cells of rows){
+  const r=make('tr')
+  for(const c of cells){
+   const td=make('td')
+   if(c instanceof Node)td.append(c);else td.textContent=c===null||c===undefined?'':String(c)
+   r.append(td)
+  }
+  tbody.append(r)
+ }
+ t.append(thead,tbody);wrap.append(t);parent.append(wrap)
+ return t
+}
+function bar(parent,value,max,label,cls){
+ const p=make('progress');p.max=Math.max(1,max);p.value=Math.min(p.max,Math.max(0,value))
+ if(cls)p.className=cls
+ if(label)p.setAttribute('aria-label',label)
+ parent.append(p)
+ return p
+}
+function row(parent,label,node){const r=make('div','row');r.append(make('label','',label),node);parent.append(r);return r}
+function tile(parent,label,value,note){
+ const d=make('div','tile');d.append(make('span','',label),make('b','',value))
+ if(note)d.append(make('small','',note))
+ parent.append(d)
+ return d
+}
+const tag=(cls,text)=>make('span','tag'+(cls?' '+cls:''),text)
+// Strict pounds-to-pennies: digits and at most two decimals, nothing else, never a float.
+function toPennies(text,{allowNegative=false}={}){
+ const raw=String(text===undefined||text===null?'':text).trim()
+ const m=/^(-?)(\d{1,9})(?:\.(\d{1,2}))?$/.exec(raw)
+ if(!m||(!allowNegative&&m[1]))return null
+ const n=Number(m[2])*100+Number((m[3]||'').padEnd(2,'0'))
+ return m[1]?-n:n
+}
+// A line chart inside the same 0 0 640 110 viewBox the rest of the page uses. `points` is taken as
+// it comes from the engine's own trend; `values` is normalised here into the same box.
+function lineChart(parent,{label,points,values}){
+ let pts=points
+ if(!pts&&values&&values.length>1){
+  const low=Math.min(...values),span=Math.max(...values)-low||1
+  pts=values.map((v,i)=>[i*640/(values.length-1),100-(v-low)*90/span].join(',')).join(' ')
+ }
+ const wrap=make('div','chart')
+ wrap.append(make('h3','',label))
+ if(pts){
+  const NS='http://www.w3.org/2000/svg'
+  const svg=document.createElementNS(NS,'svg')
+  svg.setAttribute('viewBox','0 0 640 110');svg.setAttribute('role','img');svg.setAttribute('aria-label',label)
+  const pl=document.createElementNS(NS,'polyline')
+  pl.setAttribute('points',pts);pl.setAttribute('fill','none');pl.setAttribute('stroke','#17806a');pl.setAttribute('stroke-width','3')
+  svg.append(pl);wrap.append(svg)
+ }else wrap.append(make('p','hint','Nothing to draw yet.'))
+ parent.append(wrap)
+ return wrap
+}
+let session=null,state=null,period=0,upload=null
+const store={
+ read(){
+  try{
+   const v=JSON.parse(localStorage.getItem(KEY)||'null')
+   return v&&typeof v.token==='string'&&v.token.length>=20&&typeof v.csrfToken==='string'?v:null
+  }catch(error){return null}
+ },
+ write(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(error){/* storage may be unavailable; the session still works for this tab */}},
+ clear(){try{localStorage.removeItem(KEY)}catch(error){}}
+}
+async function call(path,{method='GET',body,auth=true}={}){
+ const headers={'content-type':'application/json'}
+ if(auth&&session){
+  headers.authorization='Bearer '+session.token
+  if(method!=='GET')headers['x-pf-csrf']=session.csrfToken
+ }
+ let res
+ try{
+  res=await fetch(API+path,{method,cache:'no-store',credentials:'omit',headers,
+   body:body===undefined?undefined:JSON.stringify(body)})
+ }catch(error){throw Error('Cannot reach the dashboard service — check the connection and try again')}
+ const data=await res.json().catch(()=>null)
+ if(res.status===401&&auth){endSession('Your session has ended — sign in again.');throw Error('Session ended')}
+ if(!res.ok)throw Error((data&&data.error)||('Request failed ('+res.status+')'))
+ return data
+}
+function showError(error){
+ if(error&&error.message==='Session ended')return
+ const line=$('live-status')
+ if(line)line.textContent=error&&error.message?error.message:'Something went wrong'
+}
+
+function endSession(message){
+ session=null;state=null;upload=null
+ store.clear()
+ for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','cloud-files-list'])clear($(id))
+ for(const id of ['cloud-status','live-status','tx-search','bal-pounds','acct-key','acct-name','acct-open']){const n=$(id);if(n)n.value=''}
+ $('cloud-confirm').disabled=true
+ $('app').hidden=true;$('signin').hidden=false
+ $('si-status').textContent=message||''
+}
+async function signIn(username,password){
+ $('si-status').textContent='Signing in…'
+ const out=await call('/api/session',{method:'POST',auth:false,body:{username,password}})
+ if(!out||!out.token||!out.csrfToken)throw Error('The sign-in response carried no session')
+ session={token:out.token,csrfToken:out.csrfToken,username}
+ store.write(session)
+ $('si-pass').value=''
+ $('si-status').textContent=''
+ await openApp()
+}
+async function signOut(path){
+ try{await call(path,{method:'POST'})}catch(error){/* the session may already be gone; it is forgotten either way */}
+ endSession('Signed out.')
+}
+async function openApp(){
+ $('who').textContent=session.username||'finance-admin'
+ $('signin').hidden=true;$('app').hidden=false
+ await refresh()
+}
+async function refresh(){
+ state=await call('/api/state?period='+period)
+ render()
+}
+const monthBuckets=(rows,from,to)=>{
+ const months=new Map()
+ for(const r of rows){
+  if(r.d<from||r.d>to||r.cat==='Transfer')continue
+  const key=r.d.slice(0,7)
+  if(!months.has(key))months.set(key,{month:key,income:0,spend:0})
+  const b=months.get(key)
+  if(r.amount>0)b.income+=r.amount;else b.spend-=r.amount
+ }
+ return [...months.values()].map(b=>({...b,net:b.income-b.spend})).sort((a,b)=>a.month<b.month?-1:1)
+}
+function render(){
+ if(!state)return
+ renderOverview()
+ renderBudget()
+ renderTransactions()
+ renderAccounts()
+ renderWorth()
+ renderSubs()
+}
+function renderOverview(){
+ const s=state,r=s.reports,bm=s.budgetMonth,t=s.totals
+ const banner=clear($('ov-banner'))
+ const budgetLine=make('p','banner')
+ if(!bm.rows.length||!bm.monthlyTotal){
+  budgetLine.textContent='NO BUDGET SET YET · no monthly limit is set, so there is nothing to compare '+money(bm.actualTotal)+' of spending this month against. Set your limits in Budget.'
+ }else if(bm.actualTotal>bm.monthlyTotal){
+  budgetLine.className='banner over'
+  budgetLine.textContent='OVER BUDGET · '+money(bm.actualTotal)+' spent so far this month against a monthly budget of '+money(bm.monthlyTotal)+' — '+money(bm.actualTotal-bm.monthlyTotal)+' over.'
+ }else{
+  budgetLine.className='banner under'
+  budgetLine.textContent='UNDER BUDGET · '+money(bm.actualTotal)+' spent so far this month against a monthly budget of '+money(bm.monthlyTotal)+' — '+money(bm.monthlyTotal-bm.actualTotal)+' left.'
+ }
+ banner.append(budgetLine)
+ const wealth=make('p','banner'+(s.trend.change<0?' over':''))
+ wealth.textContent=(s.trend.change>=0?'WEALTH INCREASING · ':'WEALTH DECREASING · ')+
+  (s.trend.change>=0?'+':'')+money(s.trend.change)+' over '+s.period.label.toLowerCase()+' ('+s.period.from+' → '+s.period.to+').'+
+  (s.coverage.complete?'':' Partial: '+s.coverage.unknown.length+' account(s) have no balance stated, so this figure is incomplete.')
+ banner.append(wealth)
+ const fresh=clear($('ov-tiles')),grid=make('div','tiles')
+ fresh.append(grid)
+ const unknown=s.accounts.filter(a=>!a.at)
+ const unknownNote=unknown.length?unknown.length+' account(s) with no balance stated':'as at '+s.coverage.to
+ const rate=r.month.income>0?Math.round(r.month.net/r.month.income*100)+'%':'—'
+ tile(grid,'Current cash balance',money(t.assets),unknownNote)
+ tile(grid,'Total savings',money(r.lifetime.net),'income less spending, '+r.lifetime.from+' → '+r.lifetime.to)
+ tile(grid,'Outstanding credit card debt',money(t.owed),t.cardOwed||t.recordedOwed?'card accounts and recorded liabilities':'none stated')
+ tile(grid,'Current net worth',money(t.netWorth),unknown.length||s.coverage.behind.length?'partial — see the gaps below':'as at '+s.coverage.to)
+ tile(grid,'Income · '+r.period.label,money(r.period.income),r.period.from+' → '+r.period.to)
+ tile(grid,'Expenditure · '+r.period.label,money(r.period.spend),r.period.from+' → '+r.period.to)
+ tile(grid,'Net savings · '+r.period.label,money(r.period.net),'income less expenditure')
+ tile(grid,'Savings rate · this month',rate,'income less spending, month to date')
+ tile(grid,'Remaining monthly budget',bm.monthlyTotal?money(bm.monthlyTotal-bm.actualTotal):'—',bm.monthlyTotal?'month to date · '+bm.from+' → '+bm.to:'no limit set yet')
+ tile(grid,'Amount saved this month',money(r.month.net),r.month.from+' → '+r.month.to)
+ tile(grid,'Spent this month',money(bm.actualTotal),bm.from+' → '+bm.to)
+ tile(grid,'Monthly budget',bm.monthlyTotal?money(bm.monthlyTotal):'none set',bm.rows.length+' categor'+(bm.rows.length===1?'y':'ies')+' with a limit')
+ const gaps=clear($('ov-gaps'))
+ if(s.gaps.length){
+  const box=make('div','banner over')
+  box.append(make('b','','Missing or incomplete data, named rather than hidden:'))
+  const ul=make('ul')
+  for(const g of s.gaps)ul.append(make('li','',g))
+  box.append(ul)
+  gaps.append(box)
+ }
+ renderCharts()
+}
+
+function renderCharts(){
+ const s=state,r=s.reports,bm=s.budgetMonth
+ const charts=clear($('ov-charts')),card=make('article')
+ charts.append(card)
+ lineChart(card,{label:'Net worth over time · '+s.period.label,points:s.trend.points})
+ const inc=make('div','chart')
+ inc.append(make('h3','','Income versus expenditure by month · '+s.period.label))
+ const months=monthBuckets(s.rows,s.period.from,s.period.to)
+ if(!months.length)para(inc,'No rows in this period.','hint')
+ for(const m of months){
+  kv(inc,m.month+' · income '+money(m.income)+' · spend '+money(m.spend),'net '+(m.net>=0?'+':'')+money(m.net))
+  const max=Math.max(m.income,m.spend,1)
+  bar(inc,m.income,max,'Income '+m.month,'inc')
+  bar(inc,m.spend,max,'Spend '+m.month,'spend')
+ }
+ card.append(inc)
+ const cats=make('div','chart')
+ cats.append(make('h3','','Spending by category · '+s.period.label))
+ if(!r.period.byCategory.length)para(cats,'No categorised spending in this period.','hint')
+ const top=r.period.byCategory.length?r.period.byCategory[0].amount:1
+ for(const c of r.period.byCategory){
+  kv(cats,c.category,money(c.amount))
+  bar(cats,c.amount,top,c.category+' spending')
+ }
+ card.append(cats)
+ const bud=make('div','chart')
+ bud.append(make('h3','','Budget versus actual · month to date '+bm.from+' → '+bm.to))
+ if(!bm.rows.length)para(bud,'No category budget set yet — set a monthly limit in Budget.','hint')
+ for(const line of bm.rows){
+  const over=line.actual>line.monthly
+  kv(bud,line.category+' · '+money(line.actual)+' of '+money(line.monthly),over?'over '+money(-line.variance):'left '+money(line.variance))
+  bar(bud,line.actual,Math.max(line.monthly,line.actual,1),line.category+' budget',over?'over':'')
+ }
+ card.append(bud)
+}
+async function setBudget(category,inp){
+ const pennies=toPennies(inp.value)
+ if(pennies===null||pennies<=0){
+  $('live-status').textContent='Nothing changed · enter a monthly limit in pounds, like 250 or 249.50'
+  return
+ }
+ await call('/api/budget',{method:'POST',body:{category,cadence:'monthly',amountPennies:pennies,effectiveFrom:state.coverage.to}})
+ $('live-status').textContent='Monthly budget for '+category+' set to '+money(pennies)+' from '+state.coverage.to
+ await refresh()
+}
+function renderBudget(){
+ const s=state,b=clear($('budget-live-body')),bm=s.budgetMonth
+ const grid=make('div','tiles');b.append(grid)
+ tile(grid,'Overall monthly limit · '+bm.rows.length+' set',bm.rows.length?money(bm.monthlyTotal):'—')
+ tile(grid,'Spent this month ('+bm.from+' → '+bm.to+')',money(bm.actualTotal))
+ tile(grid,bm.actualTotal>bm.monthlyTotal?'OVER budget by':'LEFT this month',bm.rows.length?money(Math.abs(bm.monthlyTotal-bm.actualTotal)):'—')
+ for(const [index,category] of s.budgetCategories.entries()){
+  const line=s.budget.find(x=>x.category===category)
+  const actual=(bm.rows.find(x=>x.category===category)||{}).actual||0
+  const box=make('div','ufile')
+  const top=make('div','row')
+  const label=make('label','',category);label.setAttribute('for','bud-'+index)
+  const inp=make('input');inp.type='number';inp.id='bud-'+index;inp.min='0';inp.step='0.01';inp.placeholder='no limit'
+  inp.value=line?(line.monthly/100).toFixed(2):''
+  inp.setAttribute('aria-label','Monthly budget for '+category)
+  inp.addEventListener('change',()=>{setBudget(category,inp).catch(showError)})
+  top.append(label,inp);box.append(top)
+  if(line){
+   const over=actual>line.monthly
+   kv(box,'Spent this month',money(actual))
+   kv(box,over?'OVER':'LEFT',money(Math.abs(line.monthly-actual)))
+   bar(box,actual,Math.max(line.monthly,actual,1),category+' budget',over?'over':'')
+  }else{
+   kv(box,'Limit','no limit set')
+   kv(box,'Spent this month',money(actual))
+  }
+  b.append(box)
+ }
+ b.append(make('h3','','Household budget · Farnborough Budget spreadsheet'))
+ para(b,'Combined household targets, imported exactly as the spreadsheet states them and kept separate from your personal figures above. Nothing here is recalculated into your personal budget.','hint')
+ const household=s.historical&&s.historical.budget
+ if(!household)para(b,'The household budget spreadsheet has not been imported yet.','hint')
+ else for(const section of household.sections){
+  const block=make('details')
+  const total=section.statedTotal?section.statedTotal.amount:section.itemsTotal
+  block.append(make('summary','',section.name+' · '+money(total)))
+  table(block,['Item','Amount'],section.items.map(i=>[i.label,money(i.amount)]))
+  if(section.statedTotal&&section.statedTotal.amount!==section.itemsTotal)
+   para(block,'The sheet’s stated total differs from its own items by '+money(section.statedTotal.amount-section.itemsTotal)+' — kept as stated.','hint')
+  b.append(block)
+ }
+}
+
+function renderTransactions(){
+ const body=clear($('tx-body'))
+ const all=[...state.rows].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:(a.id<b.id?1:-1))
+ const query=String($('tx-search').value||'').trim().toLowerCase()
+ const shown=query?all.filter(r=>r.m.toLowerCase().includes(query)||r.cat.toLowerCase().includes(query)||String(r.accountKey||'').toLowerCase().includes(query)):all
+ const limit=250
+ const rows=shown.slice(0,limit).map(r=>{
+  const select=make('select');select.setAttribute('aria-label','Category for '+r.m)
+  for(const c of state.categories){
+   const o=make('option','',c);o.value=c;if(c===r.cat)o.selected=true;select.append(o)
+  }
+  const learn=make('input');learn.type='checkbox';learn.setAttribute('aria-label','Learn a rule for '+r.m)
+  const learnWrap=make('label');learnWrap.append(learn,document.createTextNode(' Learn'))
+  select.addEventListener('change',()=>{applyCategory(r,select.value,learn.checked).catch(showError)})
+  return [r.d,r.accountKey||'',r.m,select,money(r.amount),learnWrap]
+ })
+ if(!rows.length)para(body,state.rows.length?'No row matches “'+query+'”.':'No transaction has been imported yet.','hint')
+ table(body,['Date','Account','Description','Category','Amount','Rule'],rows)
+ para(body,'Showing newest '+rows.length+' of '+shown.length+' rows'+(shown.length>limit?' · search to narrow':''),'hint')
+}
+async function applyCategory(r,category,learn){
+ await call('/api/category',{method:'POST',body:{rowKey:r.id,category}})
+ if(learn)await call('/api/rule',{method:'POST',body:{description:r.m,category}})
+ $('live-status').textContent='Saved '+category+' for '+r.m+(learn?' · learned a rule for this exact description':'')
+ await refresh()
+}
+function renderAccounts(){
+ const s=state,body=clear($('accounts-body'))
+ if(!s.accounts.length)para(body,'No account is registered yet. Register one below or upload a statement.','hint')
+ table(body,['Account','Kind','Balance','From','As at','Last updated','Opening'],s.accounts.map(a=>[
+  a.name+' · '+a.key,
+  a.kind==='liability'?'card / liability':'cash',
+  a.at?money(a.at.balance):'unknown',
+  a.at?a.at.source:'—',
+  a.at?a.at.asOf:'—',
+  a.lastImport?String(a.lastImport).slice(0,10):'—',
+  (a.openingKnown?money(a.opening):'unknown')+' on '+a.openingDate
+ ]))
+ if(s.liabilities.length)para(body,'Recorded liabilities: '+s.liabilities.map(l=>l.name+' '+money(l.owed)).join(' · '),'hint')
+ const pick=clear($('bal-account'))
+ for(const a of s.accounts){const o=make('option','',a.name+' · '+a.key);o.value=a.key;pick.append(o)}
+ if(!$('bal-date').value)$('bal-date').value=s.coverage.to
+}
+async function saveBalance(){
+ const key=$('bal-account').value,asOf=$('bal-date').value
+ const pennies=toPennies($('bal-pounds').value,{allowNegative:true})
+ if(!key){$('live-status').textContent='Nothing changed · register an account first';return}
+ if(pennies===null){$('live-status').textContent='Nothing changed · enter a balance in pounds, like 1234.56 or -57.94';return}
+ await call('/api/account/balance',{method:'POST',body:{accountKey:key,asOf,balancePennies:pennies}})
+ $('bal-pounds').value=''
+ $('live-status').textContent='Balance recorded for '+key+' as at '+asOf+': '+money(pennies)
+ await refresh()
+}
+async function addAccount(){
+ const key=$('acct-key').value.trim(),name=$('acct-name').value.trim()
+ const kind=$('acct-kind').value,openingDate=$('acct-date').value,raw=$('acct-open').value.trim()
+ if(!key||!name||!openingDate){$('live-status').textContent='Nothing changed · a key, a name and an opening date are needed';return}
+ const pennies=raw===''?null:toPennies(raw,{allowNegative:true})
+ if(raw!==''&&pennies===null){$('live-status').textContent='Nothing changed · the opening must be pounds, or blank for unknown';return}
+ await call('/api/account',{method:'POST',body:{accountKey:key,name,kind,openingPennies:pennies,openingDate}})
+ $('acct-key').value='';$('acct-name').value='';$('acct-open').value=''
+ $('live-status').textContent='Account '+key+' registered'+(pennies===null?' with its opening balance unknown — it counts as nothing until a balance is stated':'')
+ await refresh()
+}
+
+function renderWorth(){
+ const s=state,body=clear($('worth-body'))
+ const grid=make('div','tiles');body.append(grid)
+ tile(grid,'Current net worth',money(s.totals.netWorth),s.coverage.complete?'as at '+s.coverage.to:'partial — '+s.coverage.unknown.length+' account(s) with no balance stated')
+ tile(grid,'Cash',money(s.totals.assets),'as at '+s.coverage.to)
+ tile(grid,'Card and recorded debt',money(s.totals.owed),'card accounts '+money(s.totals.cardOwed)+' + recorded liabilities '+money(s.totals.recordedOwed))
+ tile(grid,'Change over '+s.period.label,(s.trend.change>=0?'+':'')+money(s.trend.change),s.period.from+' → '+s.period.to)
+ lineChart(body,{label:'Net worth over time · '+s.period.label,points:s.trend.points})
+ body.append(make('h3','','Historical net worth · from your spreadsheet, as stated'))
+ const hist=s.historical&&s.historical.netWorth
+ if(!hist||(!hist.monthly&&!hist.weekly)){para(body,'The historical net-worth sheet has not been imported yet.','hint');return}
+ if(hist.monthly){
+  const m=hist.monthly,wrap=make('div');body.append(wrap)
+  kv(wrap,'Monthly records',m.rows.length+' · '+m.first.label+' → '+m.last.label)
+  kv(wrap,'Opening (first month)',money(m.first.opening)+' · '+m.first.as_of)
+  kv(wrap,'Closing (last month)',money(m.last.closing)+' · '+m.last.as_of)
+  kv(wrap,'Growth over the months',(m.growth>=0?'+':'')+money(m.growth))
+  lineChart(wrap,{label:'Historical net worth by month · closing balance',values:m.rows.map(r=>r.closing)})
+ }
+ if(hist.weekly){
+  const w=hist.weekly,last=w.last,wrap=make('div');body.append(wrap)
+  kv(wrap,'Weekly records',w.rows.length+' · '+w.first.label+' → '+w.last.label+' · latest as at '+last.as_of)
+  kv(wrap,'Latest stated net worth',money(last.net_worth))
+  kv(wrap,'Latest components','current '+money(last.current)+' · savings '+money(last.savings)+' · mortgage '+money(last.mortgage)+' · credit cards '+money(last.credit_cards))
+  if(w.residualWeeks)para(wrap,w.residualWeeks+' week(s) carry a residual of '+money(w.residualPennies)+' between the sheet’s Net Worth and cash less debt — kept as the sheet states it, never corrected.','hint')
+ }
+ para(body,'Historical figures are the spreadsheet’s own stated figures. They are not added to, or recalculated into, the current reconciled figures above.','hint')
+}
+function renderSubs(){
+ const s=state,body=clear($('subs-body'))
+ if(!s.recurring.length){para(body,'No recurring payment found yet: a description has to appear as a debit in at least three separate months within the last year, with amounts within a quarter of each other.','hint');return}
+ table(body,['Description','Category','Months seen','Payments','Typical monthly','Latest','Last paid','First seen','Total in window'],
+  s.recurring.map(r=>[r.description,r.category,r.months,r.count,money(r.typical),money(r.latest),r.last,r.first,money(r.total)]))
+ para(body,s.recurring.length+' recurring payment(s) found from your own imported rows.','hint')
+}
+
+const OUTCOME={accept:['','WOULD IMPORT'],incomplete:['sim','NEEDS OPENING'],skip:['plan','SKIPPED'],reject:['no','REFUSED']}
+async function runCheck(files){
+ $('cloud-status').textContent='Checking '+files.length+' file'+(files.length===1?'':'s')+'…'
+ $('cloud-confirm').disabled=true
+ const out=await call('/api/intake/check',{method:'POST',body:{files}})
+ upload={files,list:out.files,note:null}
+ renderUpload()
+}
+async function checkUpload(){
+ const chosen=[...$('cloud-files').files]
+ if(!chosen.length)return
+ if(chosen.length>12){$('cloud-status').textContent='Choose at most 12 files in one upload';return}
+ const files=[]
+ for(const f of chosen)files.push({name:f.name,text:await f.text()})
+ await runCheck(files)
+}
+function renderUpload(){
+ const list=clear($('cloud-files-list'))
+ if(!upload)return
+ const f=upload.list,counts={accept:0,incomplete:0,skip:0,reject:0}
+ for(const x of f)counts[x.outcome]=(counts[x.outcome]||0)+1
+ if(upload.note)$('cloud-status').textContent=upload.note
+ else{
+  const bits=[f.length+' file'+(f.length===1?'':'s')+' read · '+counts.accept+' would import']
+  if(counts.incomplete)bits.push(counts.incomplete+' needs an opening balance')
+  if(counts.skip)bits.push(counts.skip+' skipped')
+  if(counts.reject)bits.push(counts.reject+' refused')
+  $('cloud-status').textContent=bits.join(' · ')
+ }
+ f.forEach((x,index)=>{
+  const box=make('div','ufile')
+  const head=make('div','row')
+  const mark=OUTCOME[x.outcome]||['no','REFUSED']
+  head.append(make('b','',x.name),tag(mark[0],mark[1]))
+  box.append(head)
+  if(x.layout)kv(box,'Layout',x.layout.label+' — '+x.layout.evidence)
+  if(x.account)kv(box,'Account',x.account.key+' · '+x.account.kind+' · '+x.account.basis)
+  if(x.period)kv(box,'Period',x.period.from+' → '+x.period.to+' · '+x.rows+' rows · '+money(x.open)+' → '+money(x.close))
+  if(x.overlap)kv(box,'Overlap',x.overlap.rows+' row'+(x.overlap.rows===1?'':'s')+' dated '+x.overlap.from+' → '+x.overlap.to+' already imported and left out')
+  const words=x.explain||x.reason
+  if(words)para(box,words)
+  for(const note of x.notes||[])para(box,note,'hint')
+  if(x.outcome==='incomplete'&&x.needsOpening){
+   const inp=make('input');inp.type='number';inp.step='0.01';inp.id='cloud-open'+index;inp.placeholder='pounds'
+   inp.setAttribute('aria-label','Balance in pounds for '+x.needsOpening.accountKey+' on '+x.needsOpening.date)
+   const file=upload.files.find(y=>y.name===x.name)
+   if(file&&Number.isSafeInteger(file.openingPennies))inp.value=(file.openingPennies/100).toFixed(2)
+   inp.addEventListener('change',()=>{
+    if(inp.value.trim()===''){delete file.openingPennies;runCheck(upload.files).catch(showError);return}
+    const pennies=toPennies(inp.value)
+    if(pennies===null){$('cloud-status').textContent='Nothing changed · enter the balance in pounds, like 1200.50';return}
+    file.openingPennies=pennies
+    runCheck(upload.files).catch(showError)
+   })
+   row(box,'Balance £ on '+x.needsOpening.date,inp)
+   para(box,'This file carries no running balance, so its opening cannot come from the file. Enter what the account stood at in pounds (your bank or card app shows it), or import a statement that states a balance.','hint')
+  }
+  if(x.transferHints&&x.transferHints.length)
+   para(box,x.transferHints.length+' row'+(x.transferHints.length===1?'':'s')+' read like a card repayment or internal transfer — set them to Transfer in Transactions after importing.','hint')
+  list.append(box)
+ })
+ $('cloud-confirm').disabled=!(counts.accept>0||counts.incomplete>0)
+}
+
+async function confirmUpload(){
+ if(!upload)return
+ const files=upload.files.map(f=>{
+  const body={name:f.name,text:f.text}
+  if(Number.isSafeInteger(f.openingPennies))body.openingPennies=f.openingPennies
+  return body
+ })
+ $('cloud-status').textContent='Importing…'
+ $('cloud-confirm').disabled=true
+ const out=await call('/api/intake/confirm',{method:'POST',body:{files}})
+ const accepted=(out.accepted||[]).length
+ upload={files:upload.files,list:out.files,note:accepted
+  ?'Imported '+accepted+' statement'+(accepted===1?'':'s')+' · every balance, chart, budget comparison and figure recalculated and saved to your database'
+  :'Nothing was imported — see each file below'}
+ renderUpload()
+ $('cloud-files').value=''
+ await refresh()
+}
+function init(){
+ const form=$('signin-form')
+ if(!form)return
+ form.addEventListener('submit',event=>{
+  event.preventDefault()
+  const username=$('si-user').value.trim(),password=$('si-pass').value
+  if(!username||!password){$('si-status').textContent='Enter your username and password';return}
+  signIn(username,password).catch(error=>{$('si-status').textContent=error.message})
+ })
+ $('signout').addEventListener('click',()=>{signOut('/api/logout').catch(showError)})
+ $('signout-all').addEventListener('click',()=>{signOut('/api/logout/all').catch(showError)})
+ $('ov-period').addEventListener('change',()=>{period=$('ov-period').selectedIndex;refresh().catch(showError)})
+ $('cloud-upload').addEventListener('click',()=>$('cloud-files').click())
+ $('cloud-files').addEventListener('change',()=>{checkUpload().catch(showError)})
+ $('cloud-confirm').addEventListener('click',()=>{confirmUpload().catch(showError)})
+ $('balance-form').addEventListener('submit',event=>{event.preventDefault();saveBalance().catch(showError)})
+ $('account-form').addEventListener('submit',event=>{event.preventDefault();addAccount().catch(showError)})
+ $('tx-search').addEventListener('input',()=>{if(state)renderTransactions()})
+ const saved=store.read()
+ if(saved){
+  // A session kept from an earlier visit is tried once; the page fetches nothing until it is asked
+  // and the function answers only to a live session.
+  session=saved
+  $('who').textContent=saved.username||'finance-admin'
+  openApp().catch(error=>{if(error&&error.message!=='Session ended')$('si-status').textContent=error.message})
+ }
+}
+init()
+})()

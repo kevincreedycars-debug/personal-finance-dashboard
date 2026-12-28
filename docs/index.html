@@ -1,44 +1,50 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://ykqwbtfcvvnzfyrvctsc.supabase.co; form-action 'none'; base-uri 'none'">
 <title>Personal finance</title>
 
 <link rel="stylesheet" href="./assets/site.css"><body>
-<header class=top><b>◒　PERSONAL FINANCE</b><small>Your exports, read in this tab · v<span id=version>—</span></small></header>
-<nav class=nav aria-label="Sections"><a href="#upload">Upload</a><a href="#up-report">Report</a><a href="#progress">Progress</a><a href="#demo">Demo</a><a href="#map">System map</a></nav>
-<header><h1>Read your statements</h1></header>
-<p class="banner primary"><b>Your files are read here, in this tab, and nowhere else.</b> Choose your American Express and bank CSV exports together. The layout, the account, the balances and the reports are worked out in this browser by the same deterministic engine the private dashboard uses. Nothing is sent to a server, nothing is written to this browser’s storage, and closing or reloading the tab forgets every row.</p>
-<article id=upload><h2>Upload statements</h2>
-<p>Choose the exports together — one upload can carry several files. Each file is read on its own: the layout it matches and the evidence for that, the account it belongs to, the period and the balances it states, and what an import would do. A file that cannot be read is refused in the reader’s own words and never blocks another. After <b>Confirm and save</b>, the report below sets the imported rows against the monthly category budgets you type in this tab and redraws itself whenever a rule or a limit changes.</p>
-<div class=row><label for=up-files>Statement files</label><input type=file id=up-files multiple accept=".csv,text/csv"></div>
-<div class=row><button id=up-check>Check statements</button><button id=up-confirm disabled>Confirm and save</button><button id=up-clear>Clear this tab</button></div>
-<div id=up-status role=status></div>
-<small>Up to 12 CSV files, each up to 1,000,000 bytes. Check writes nothing: the summary is what an import would do. Confirm saves the statements into this tab’s memory only — reload and they are gone, and so are the budget limits you type.</small>
-<div id=up-files-list></div></article>
-<div class=row><label for=up-period>Report period</label><select id=up-period aria-label="Reporting period for the statements imported here"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></div>
-<div id=up-report></div>
-<div id=up-charts></div>
-<p class=banner id=private-entry hidden><b>The hosted owner dashboard keeps your ledger between visits.</b> <a class=cta id=private-link rel=noopener>Open the owner dashboard →</a> Sign in with your owner password. That dashboard stores your statements on its own origin; this page keeps nothing.</p>
-<div id=progress></div>
-<details id=demo open><summary>Synthetic demonstration · mock statements generated in this browser</summary>
-<header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
-<p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs in this demonstration.</p>
-<small id=saved role=status></small>
-<div id=overview></div>
-<div id=accounts></div>
-<div id=wealth></div>
-<div id=charts></div>
-<article id=import><h2>Statement import centre</h2>
-<p>Download both synthetic samples, then choose the two CSVs together. Each pair advances the demo by one week. Use synthetic statements only.</p>
-<div class=row><button id=sample>River CSV</button><button id=other>Hill CSV</button><input aria-label="Statement files" type=file multiple accept=".csv" id=files></div>
-<div id=status role=status></div><div id=checks></div><div id=preview></div>
-<h3>Uncategorised review</h3><div id=review></div>
-<details><summary>Correct categories · applies to all past and future exact merchant matches</summary><div id=mapping></div></details>
-<h3>Reconciliation status</h3><div id=recon></div>
-<small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
-<div id=budget></div>
-<article id=data><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article>
-<p>Demo only · Shared origin storage · No authentication. Never select real statements in this demonstration.</p><div id=history></div>
-</details>
+<header class=top><b>◒　PERSONAL FINANCE</b><small>Owner dashboard · v<span id=version>—</span></small></header>
+<article id=signin>
+<h1>Sign in</h1>
+<p class=banner><b>This is your own financial dashboard.</b> Sign in with your username and password. Your statements, balances, budget and history are stored in your private Supabase database and are only ever returned to a signed-in session. The password is checked by Supabase Auth — it is never stored in this page.</p>
+<form id=signin-form aria-label="Owner sign in">
+<div class=row><label for=si-user>Username</label><input id=si-user name=username autocomplete=username autocapitalize=none spellcheck=false required></div>
+<div class=row><label for=si-pass>Password</label><input id=si-pass name=password type=password autocomplete=current-password required></div>
+<div class=row><button id=si-go type=submit>Sign in</button></div>
+</form>
+<div id=si-status role=status></div>
+<small>You stay signed in on this browser until you sign out or the session expires. Signing out forgets the session in this browser and revokes it on the server.</small>
+</article>
+<div id=app hidden>
+<header class=row><span><b>Signed in as <span id=who>—</span></b></span><span class=row><button id=signout>Sign out</button><button id=signout-all>Sign out everywhere</button></span></header>
+<nav class=nav aria-label="Sections"><a href="#ov">Overview</a><a href="#budget-live">Budget</a><a href="#tx-live">Transactions</a><a href="#accounts-live">Accounts</a><a href="#worth-live">Net Worth</a><a href="#subs-live">Subscriptions</a><a href="#upload-live">Upload Statements</a></nav>
+<div id=live-status role=status></div>
+<article id=upload-live><h2>Upload latest statements</h2>
+<p><b>One button, one or more files.</b> Choose this week's bank and card CSV exports together. Each file is recognised on its own, its account is read from the file (or remembered from last time), the date your ledger already reaches is worked out, overlapping rows already imported are left out, a duplicate file is skipped, rows that look like card repayments are pointed out, and your categories and learned rules are applied. Nothing changes until you press <b>Confirm and import</b>; then every balance, chart, budget comparison and figure is recalculated from the database.</p>
+<div class=row><button id=cloud-upload>Upload latest statements</button><input type=file id=cloud-files multiple accept=".csv,text/csv" aria-label="Statement files"></div>
+<div id=cloud-status role=status></div>
+<div id=cloud-files-list></div>
+<div class=row><button id=cloud-confirm disabled>Confirm and import</button></div>
+</article>
+<header><h1>Overview</h1><select id=ov-period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
+<div id=ov-banner></div>
+<div id=ov-tiles></div>
+<div id=ov-gaps></div>
+<div id=ov-charts></div>
+<article id=budget-live><h2>Budget · monthly limits against actual spending</h2><p>Your personal monthly limits per category are stored in your database. Set or change one below; the actual side is this calendar month's own spending, read from your imported rows only. Transfers and income never count as spending.</p><div id=budget-live-body></div></article>
+<article id=tx-live><h2>Transactions</h2><p>Every imported row, newest first. Change a category to correct one row; tick <b>Learn</b> to make the same exact description answer the same way on every future import. Rule changes recategorise matching rows everywhere and every figure is redrawn.</p><div class=row><label for=tx-search>Find</label><input id=tx-search type=search placeholder="description or category" aria-label="Search transactions"></div><div id=tx-body></div></article>
+<article id=accounts-live><h2>Accounts</h2><p>What each account stands at, where that figure came from and when it was last updated. An account nobody has stated a balance for is shown as <b>unknown</b> and is never counted as zero.</p><div id=accounts-body></div>
+<article id=worth-live><h2>Net worth</h2><p>Two things, kept apart on purpose: <b>current</b> figures reconciled from your statements and balances, and <b>historical</b> figures imported as they stand from your net-worth spreadsheet. Neither is recalculated into the other.</p><div id=worth-body></div></article>
+<article id=subs-live><h2>Recurring payments and subscriptions</h2><p>Read from your own imported rows only: the same description as a debit in at least three separate months within the last year, with the amounts staying close together. Nothing is assumed — two months is not a subscription, and a transfer is never spending.</p><div id=subs-body></div></article>
+<div class=grid2>
+<div><h3>Record a balance you can see in your bank or card app</h3><form id=balance-form><div class=row><label for=bal-account>Account</label><select id=bal-account></select></div><div class=row><label for=bal-date>As at</label><input id=bal-date type=date required></div><div class=row><label for=bal-pounds>Balance £</label><input id=bal-pounds inputmode=decimal placeholder="1234.56" required></div><div class=row><button type=submit>Save balance</button></div></form></div>
+<div><h3>Register an account</h3><form id=account-form><div class=row><label for=acct-key>Key</label><input id=acct-key placeholder="Bank/Acct-1234" required></div><div class=row><label for=acct-name>Name</label><input id=acct-name placeholder="Current account" required></div><div class=row><label for=acct-kind>Kind</label><select id=acct-kind><option value=cash>cash</option><option value=liability>liability</option></select></div><div class=row><label for=acct-open>Opening £ (blank = unknown)</label><input id=acct-open inputmode=decimal placeholder="unknown"></div><div class=row><label for=acct-date>Opening date</label><input id=acct-date type=date required></div><div class=row><button type=submit>Add account</button></div></form></div>
+</div>
+</article>
+</div>
+<p class=hint>Signed-out visitors see no financial record: every figure above is fetched only with a live session token, and the dashboard refuses any request without one.</p>
+<details id=dev><summary>Development · synthetic demo, system map and project progress</summary>
+<p class=banner><b>Development section.</b> Nothing below is your financial data. The synthetic demonstration and the in-tab statement reader work entirely in this browser on mock files or files you choose here; the system map and progress register are rebuilt from the project documents by <code>npm run register</code>.</p>
 <details id=map><summary>View system map · built and planned</summary>
 <section>
 <article><h2>Public shell → local browser</h2>
@@ -59,13 +65,48 @@
 <span>↓ Source columns</span>
 <div class=work><b>IN PROGRESS</b>Generic import engine<br><small>Adapters, dedupe and reconciliation written and tested on synthetic files</small></div>
 <span>↓ Normalised rows through checks 02–03</span>
-<div class=work><b>IN PROGRESS</b>Sign-in → owner check on every request<br><small>Hosted owner-only on Supabase · owner password, one-time code fallback</small></div><span>↓ Authorised entries only</span><div class=work><b>IN PROGRESS</b>Private ledger + database transaction<br><small>Supabase PostgreSQL hosted · encrypted vault locally</small></div>
+<div class=work><b>IN PROGRESS</b>Sign-in → owner check on every request<br><small>Hosted owner-only on Supabase · username and password, one-time code fallback</small></div><span>↓ Authorised entries only</span><div class=work><b>IN PROGRESS</b>Private ledger + database transaction<br><small>Supabase PostgreSQL hosted · encrypted vault locally</small></div>
 <span>↓ Reconciled totals + approved budget mapping</span>
-<div class=work><b>LIVE</b>Hosted private dashboard with history<br><small>Owner-only, its own origin · the "Owner dashboard" link opens it</small></div>
+<div class=work><b>LIVE</b>This page signed in, against the hosted private ledger<br><small>Owner-only · bearer session · Supabase Auth password</small></div>
 </div>
 <small>Later · business income enters through its own adapter. </small>
 <div class=flow><div class=stop><b>DISCONNECTED</b>External dashboard<br>Nothing shared</div></div></article>
 </section>
 </details>
-<p class=hint>Public repository · no authentication · one page, no server. Statements you choose above are read in this tab's memory and are never stored or sent anywhere.</p>
-<script src="./assets/local.js"></script><script src="./assets/app.js"></script></body></html>
+<details id=demo open><summary>Synthetic demonstration · mock statements generated in this browser</summary>
+<header><h1>Cash overview</h1><select id=period aria-label="Reporting period"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></header>
+<p class=banner><b>Live synthetic demonstration.</b> Mock statements generated in this browser, processed locally with no server, no account and no outward connection. Nothing real belongs in this demonstration.</p>
+<small id=saved role=status></small>
+<div id=overview></div>
+<div id=accounts></div>
+<div id=wealth></div>
+<div id=charts></div>
+<article id=import><h2>Statement import centre</h2>
+<p>Download both synthetic samples, then choose the two CSVs together. Each pair advances the demo by one week. Use synthetic statements only.</p>
+<div class=row><button id=sample>River CSV</button><button id=other>Hill CSV</button><input aria-label="Statement files" type=file multiple accept=".csv" id=files></div>
+<div id=status role=status></div><div id=checks></div><div id=preview></div>
+<h3>Uncategorised review</h3><div id=review></div>
+<details><summary>Correct categories · applies to all past and future exact merchant matches</summary><div id=mapping></div></details>
+<h3>Reconciliation status</h3><div id=recon></div>
+<small>No upload to a server. Browser data can be cleared. Store backups outside the project.</small></article>
+<div id=budget></div>
+<article id=data><h2>Local demo data</h2><button id=backup>Export JSON</button> <label>Restore JSON <input type=file id=restore accept=".json"></label> <button id=clear>Reset demo</button><p>Use one tab. Other apps on the same origin can read browser storage. Use only mock files and fictional values. Backups are unencrypted.</p></article>
+<p>Demo only · Shared origin storage · No authentication. Never select real statements in this demonstration.</p><div id=history></div>
+</details>
+
+<header><h1>Read your statements</h1></header>
+<p class="banner primary"><b>Your files are read here, in this tab, and nowhere else.</b> Choose your American Express and bank CSV exports together. The layout, the account, the balances and the reports are worked out in this browser by the same deterministic engine the private dashboard uses. Nothing is sent to a server, nothing is written to this browser’s storage, and closing or reloading the tab forgets every row. To keep statements between visits, sign in above and upload them there.</p>
+<article id=upload><h2>Upload statements</h2>
+<p>Choose the exports together — one upload can carry several files. Each file is read on its own: the layout it matches and the evidence for that, the account it belongs to, the period and the balances it states, and what an import would do. A file that cannot be read is refused in the reader’s own words and never blocks another. After <b>Confirm and save</b>, the report below sets the imported rows against the monthly category budgets you type in this tab and redraws itself whenever a rule or a limit changes.</p>
+<div class=row><label for=up-files>Statement files</label><input type=file id=up-files multiple accept=".csv,text/csv"></div>
+<div class=row><button id=up-check>Check statements</button><button id=up-confirm disabled>Confirm and save</button><button id=up-clear>Clear this tab</button></div>
+<div id=up-status role=status></div>
+<small>Up to 12 CSV files, each up to 1,000,000 bytes. Check writes nothing: the summary is what an import would do. Confirm saves the statements into this tab’s memory only — reload and they are gone, and so are the budget limits you type.</small>
+<div id=up-files-list></div></article>
+<div class=row><label for=up-period>Report period</label><select id=up-period aria-label="Reporting period for the statements imported here"><option>Week to date</option><option>Month to date</option><option>Rolling 30 days</option><option>Year to date</option><option>Lifetime</option></select></div>
+<div id=up-report></div>
+<div id=up-charts></div>
+<div id=progress></div>
+</details>
+<p class=hint>Public repository · one page, no server of its own. The dashboard above talks only to the owner's Supabase Edge Function at ykqwbtfcvvnzfyrvctsc.supabase.co; the synthetic demonstration and in-tab reader below touch no network at all.</p>
+<script src="./assets/local.js"></script><script src="./assets/app.js"></script><script src="./assets/cloud.js"></script></body></html>

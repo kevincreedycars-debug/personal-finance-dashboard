@@ -3,6 +3,72 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.13.0 · 2026-12-28 · The published page is the owner's live dashboard (B-07 resolved, real data in the private database)
+
+Owner priority directive, 2026-12-28: make the published GitHub Pages page the operational dashboard over
+the existing Supabase project, with a simple username and password sign-in, a persistent session, real
+financial data and a weekly multi-file upload. Implemented as directed, reusing everything already built:
+the private repository's Edge Function `pf`, its engine, store, intake, history import and overlap trimming
+are the whole backend, and the public page is now its client.
+
+Added:
+- `docs/assets/cloud.js`: the dashboard client. Posts `{username, password}` to `/api/session` on the Edge
+  Function; keeps `{token, csrfToken, username}` in `localStorage['pf-live-session-v1']` (session token
+  only — never a row, balance, description or report) so the owner stays signed in; presents the token as
+  `Authorization: Bearer`; sends `x-pf-csrf` on writes; renders Overview (figures, budget and wealth
+  verdicts, net-worth trend, income versus expenditure by month, spending by category, budget versus
+  actual), Budget (editable monthly limits, month-to-date actuals, and the historical household budget kept
+  separate), Transactions (search, per-row category, optional learned rule), Accounts (balances, source,
+  last update, unknown marked unknown; record a balance; register an account), Net Worth (current
+  reconciled figures apart from historical stated figures), Subscriptions (recurring payments) and Upload
+  Statements (one button, several files, check then confirm, opening-balance prompt per file).
+- `docs/index.html`: sign-in gate, the seven-section navigation, and the synthetic demo, in-tab reader,
+  system map and progress register folded into `<details id=dev>`. CSP is now
+  `default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://ykqwbtfcvvnzfyrvctsc.supabase.co; form-action 'none'; base-uri 'none'` — one origin, no key.
+- `docs/assets/site.css`: the v0.13.0 block (gate, status, over/under banners, bars, tables, forms).
+- `docs/assets/local.js`: the D-17 correction — an export whose overlap is trimmed joins the chain at the
+  chain's own balance, so the opening typed for the first import no longer refuses an extended card export.
+- `tests/serve.cjs` and `.gitignore`: `assets/cloud.js` (seven `docs/` entries).
+- `tests/test.cjs`: asserts the exact CSP, the gate and its labels, the seven nav items, nothing rendered
+  while signed out, no token in storage, five same-origin requests, no call to the function while signed
+  out, and a fresh-session in-tab card-overlap case pinning D-17. All earlier demo and reader assertions
+  still pass.
+- Private repository (engine, store and function, redeployed through `tools/deploy-edge.cjs`): the staging
+  username (`PF_OWNER_USERNAME`, default `finance-admin`) in `server/hosted-auth.mjs` mapping to the one
+  allowlisted address with Supabase Auth still deciding the password, and the session token returned in the
+  JSON body; `Authorization: Bearer` accepted by `server/app.mjs` with CSRF still required on writes; CORS in
+  `hosted/edge/index.ts` naming only `https://kevincreedycars-debug.github.io` (override `PF_PAGE_ORIGIN`)
+  with a `204` preflight; `engine/recurring.mjs` (deterministic recurring-payment detection: same
+  description, a debit in three separate months within a year, amounts within a quarter of the median);
+  state gains `totals`, `budgetMonth`, `budgetCategories`, `recurring` and `accountKey` on each row.
+
+Changed:
+- The page's primary surface is the owner's dashboard; the synthetic demonstration and in-tab reader are
+  no longer the primary product and live in the Development section. `#private-entry` is removed — there
+  is no longer a separate hosted frontend to link to.
+- `AGENTS.md` rules 1, 5, 9 and §7 amended (owner-directed, 2026-12-28): the page's network boundary is the
+  one approved origin; the session token (not financial data) may live in `localStorage`.
+- `ARCHITECTURE.md` §8 rewritten as built; `TASKS.md` B-04 and B-07 cleared, B-08 opened (the Amex export
+  carries no running balance, so its opening is missing, not zero), new §8 with D-18–D-26 and F-36–F-40.
+
+Verified:
+- Private suite: 62 PASS, 1 SKIP (the pg live half without `PF_PG_URL`), exit 0 — including the new
+  username/bearer assertions (`tests/auth.test.cjs`, `tests/intake.test.cjs`), the recurring detector
+  (`tests/m5.test.cjs`) and the card-overlap case pinning D-17 (`tests/intake.test.cjs`).
+- Public suite: `npm test` exit 0 — `PASS · project path, isolation, overview, periods, charts, accounts,
+  imports, review, budget, debt, persistence, reset, backup restore, progress register, upload path, in-tab budget`.
+- Edge Function redeployed (`tools/deploy-edge.cjs`, exit 0); live checks through the private credential
+  runner: preflight `204` with `access-control-allow-origin: https://kevincreedycars-debug.github.io`;
+  a wrong password and a wrong username both `401 Incorrect username or password`; sign-in `200` with a
+  token; `/api/state` `200` with the bearer token and `401` with a bogus one; a request from another origin
+  receives no CORS header; Supabase Auth `disable_signup` true.
+- Live data (owner-directed, through the live API, never copied into either repository): both historical
+  sheets were already imported (net worth 24 monthly + 38 weekly rows; household budget 59 items) and are
+  shown; the owner's real bank export was accepted as `BANK/CSV` and imported (665 rows, one statement,
+  integrity true); the American Express export was recognised as `AMEX/ACTIVITY` and its account registered
+  with its opening **unknown** — the missing opening as at 2025-12-31 is B-08.
+- Live page verification is recorded in `HANDOVER.md` §3 (row `v0.13.0 · live`).
+
 ## v0.12.0 · 2026-12-28 · Budget versus actual in the tab, and every chart redrawn from the same figures
 
 The public page's **Read your statements** path now compares spending with the monthly limits the owner types

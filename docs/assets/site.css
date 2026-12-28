@@ -60,3 +60,32 @@ progress.over{accent-color:#c05050}
 #up-budget td{padding-top:5px;padding-bottom:5px}
 #up-budget input[type=number]{width:104px}
 #up-budget .kv{margin-top:2px}
+
+/* v0.13.0 · the owner dashboard signed in against the hosted private ledger */
+#signin{max-width:600px;margin:18px auto}
+#signin form .row{justify-content:flex-start}
+#signin input{width:240px}
+#signin input[type=password]{width:240px}
+#signin .row label{min-width:86px}
+#app>header .row{gap:8px}
+#live-status{color:#963713;font-weight:bold}
+.banner.over{background:#fbe3e3;border-left-color:#c05050;color:#7d2323;font-weight:600}
+.banner.under{background:#eaf5db;border-left-color:#268065;font-weight:600}
+.banner ul{margin:6px 0 0 18px;padding:0}
+.tile small{display:block;font-size:12px;color:#4a6f66;margin-top:2px}
+.chart h3{margin-top:14px}
+progress.inc{accent-color:#268065}
+progress.spend{accent-color:#cf8a22}
+#budget-live .ufile input[type=number]{width:120px}
+#budget-live .ufile .row{justify-content:flex-start}
+#budget-live details{margin:8px 0}
+#tx-live select{max-width:170px}
+#accounts-live .row label,#accounts-live form .row label{min-width:96px}
+#accounts-live input,#accounts-live select{min-width:0;max-width:190px}
+#accounts-live .row{justify-content:flex-start}
+#worth-live svg,#ov-charts svg{max-height:220px}
+#subs-live td,#tx-live td,#accounts-live td{white-space:normal}
+#cloud-files-list{margin-top:10px}
+#cloud-upload{font-weight:700;padding:12px 22px;font-size:17px}
+details#dev{margin:26px 0 0;border-top:2px solid #d5e2da;padding-top:12px}
+details#dev>summary{font-size:17px}

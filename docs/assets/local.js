@@ -1185,8 +1185,11 @@ async function readItem({file,coverage,sources,existing}){
      ' (imported to '+account.last.to+'). Nothing is written.'}
   trimOverlap=true
  }
+ // An export whose overlap is trimmed joins the chain at the chain's own balance: the figure typed
+ // for the account's first import belongs to that statement, never to the day the trimmed one starts
+ // (public finding F-32, task D-17 — the same one-line correction as server/intake.mjs).
  const stated=file&&Number.isSafeInteger(file.openingPennies)?file.openingPennies:undefined
- const opening=stated!==undefined?stated:chainOpen
+ const opening=trimOverlap?chainOpen:(stated!==undefined?stated:chainOpen)
  let read
  try{
   read=readUpload(source,{name,account:key,
