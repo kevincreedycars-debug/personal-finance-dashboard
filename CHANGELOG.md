@@ -3,6 +3,59 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.16.0 · 2026-12-29 · Inbox connections made one-click, and the collection path verified live
+
+Owner priority work: activate automated financial document collection. The mailboxes themselves are
+authorised in n8n by the owner's own one-time, read-only sign-in; everything else — the credentials
+behind the workflow, the storage, the deployment and this page — is configured and verified.
+
+Added:
+- **Financial Documents → Inbox connections**: **Connect Gmail** and **Connect Outlook / Hotmail /
+  Live** buttons. A press registers the inbox in the register the scan reads (`gmail-personal` /
+  `outlook-personal`) and opens the n8n credential screen for that mailbox, where the owner signs in
+  once; the page never holds an address, password or token. Each connected inbox is listed with its
+  connection status, last successful scan, documents discovered, imported, needing review, its last
+  run and an **Open n8n** link while it still waits for authorisation, with totals across inboxes
+  above the table. The old by-key form is kept, folded under *Add an inbox by key*.
+- The authorisation links arrive in `/api/state` (`inbox.links`), derived inside the function from its
+  own secrets: the workspace address from the scan webhook URL and the two credential ids from
+  function configuration. **No n8n address appears anywhere in `docs/`** — `tests/test.cjs` asserts
+  that across every published file — and the page's network boundary is unchanged (one `connect-src`
+  origin).
+- Per-inbox totals across every scan (`discovered`, `stored`, `duplicates`, `imported`,
+  `needsReview`, `scans`) in `/api/state`, from `mailScanTotals` in the private store.
+
+Fixed (private repository, deployed and verified live):
+- A document collected through the signed-upload route — the route the n8n workflow uses — was
+  registered against its content-addressed path while its bytes stayed at the random `incoming/`
+  path, so the original would not have downloaded. The canonical copy is now written from the bytes
+  the function reads back and the incoming copy is removed; `tests/documents.test.cjs` asserts the
+  stored path, the removal and a byte-identical download through the session.
+
+Verified live (2026-12-29, Edge Function `pf` version 17, project `ykqwbtfcvvnzfyrvctsc`):
+- Signed in as the owner through Chromium-free HTTP: `/api/state` carries `inbox.links` naming the
+  Gmail and Outlook credential screens and `canScan: true`; `/api/collection/targets` answers 401
+  with no token and with a wrong one, 200 with the collection token.
+- Authenticated end-to-end on the live function, synthetic files only: a `pdf/2` preview read six
+  rows from printed x positions (the v0.15.0 engine is deployed, not only committed), a `csv/2`
+  preview read seven rows, and the full email path — signed upload URL, PUT to the private bucket,
+  completion, one stored document, byte-identical download through the session, a second upload of
+  the same bytes refused as a duplicate, the library and recent list showing it — then the probe
+  document and its object were removed and the library, ledger and integrity check were back
+  exactly as before.
+- The n8n workflow `Personal Finance - Document Collector` (id `tdmLj5Kdp4NWKYrd`) is **active**
+  with its Header Auth credentials bound to all five function calls and the webhook; a manual scan
+  from the dashboard reached the webhook, authenticated (`PF Manual Scan Header`), called
+  `/api/collection/targets` with the collection token and ended cleanly with no inbox registered.
+  The IMAP branch is disabled in both the live workflow and the tracked JSON until an IMAP credential
+  exists, and the workflow text's earlier mojibake is repaired.
+- Private suite 17 files green (`PASS · …`, pg live half `SKIP` without `PF_PG_URL`); public `npm
+  test` green.
+
+Owner action remaining (blocker B-09 in `TASKS.md`): press **Connect Gmail** / **Connect Outlook /
+Hotmail / Live** in the dashboard and complete the sign-in on the n8n screen that opens. The daily
+06:00 UK scan then reads the last 24 months.
+
 ## v0.15.0 · 2026-12-29 · PDF statements addressed by where each column is printed (`pdf/2`)
 
 Owner priority work in the private repository. A real bank PDF does not fill every column on every row

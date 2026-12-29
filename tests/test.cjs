@@ -41,6 +41,16 @@ assert.equal(await p.locator('#income-live h2').textContent(),'Income & payslips
 assert.match(await p.locator('#business-live h2').textContent(),/Business Finances/)
 assert.match(await p.locator('#business-live').innerText(),/UNDER CONSTRUCTION/)
 assert.equal(await p.locator('#mailbox-scan').textContent(),'Scan now')
+// v0.16.0 Inbox connections: one button per mailbox provider, the n8n authorisation screen reached
+// from a link the function hands the page, and no n8n address anywhere in the published files.
+assert.equal(await p.locator('#connect-gmail').textContent(),'Connect Gmail')
+assert.equal(await p.locator('#connect-outlook').textContent(),'Connect Outlook / Hotmail / Live')
+assert.equal(await p.locator('#inbox-advanced').evaluate(el=>el.tagName==='DETAILS'&&!el.open),true,'The by-key inbox form stays folded away')
+assert.equal(await p.locator('#inbox-status').textContent(),'')
+for(const f of ['index.html','assets/cloud.js','assets/site.css','assets/app.js','assets/local.js']){
+ const src=fs.readFileSync(path.join(__dirname,'..','docs',f),'utf8')
+ assert.doesNotMatch(src,/silver17|app\.n8n\.cloud|n8n\.cloud\/home/,f+' carries no n8n workspace address — the function supplies the link at run time')
+}
 assert.equal(await p.locator('#doc-search').textContent(),'Search library')
 for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox or payslip is rendered while signed out')
 assert.equal(await p.evaluate(()=>localStorage.getItem('pf-live-session-v1')),null)

@@ -116,7 +116,8 @@ function endSession(message){
  store.clear()
  for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body'])clear($(id))
  docList=null
- for(const id of ['cloud-status','live-status','tx-search','bal-pounds','acct-key','acct-name','acct-open']){const n=$(id);if(n)n.value=''}
+ for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open']){const n=$(id);if(n)n.value=''}
+ const inboxLine=$('inbox-status');if(inboxLine)inboxLine.textContent=''
  $('cloud-confirm').disabled=true
  $('app').hidden=true;$('signin').hidden=false
  $('si-status').textContent=message||''
@@ -571,22 +572,72 @@ function renderCoverage(){
   body.append(box)
  }
 }
+// The mailbox consent itself is given in n8n, not here: the function hands the page one authorisation
+// link per provider from its own secrets (this file carries no n8n address). Connecting registers the
+// inbox in the register the workflow reads, then opens that screen in a new tab for the one-time,
+// read-only sign-in. Nothing is read from a mailbox until the owner completes that consent.
+const INBOX_STATE={connected:['','CONNECTED'],pending:['sim','WAITING FOR AUTHORISATION'],error:['no','ERROR']}
+const PROVIDER_NAME={gmail:'Gmail',outlook:'Outlook / Hotmail / Live',imap:'IMAP'}
+function inboxLink(provider){
+ const links=state&&state.inbox?state.inbox.links:null
+ if(!links)return null
+ return links[provider]||links.list||null
+}
+function authoriseNode(provider,connected){
+ if(connected)return '—'
+ const link=inboxLink(provider)
+ if(!link)return 'not configured'
+ const a=make('a','','Open n8n')
+ a.href=link;a.target='_blank';a.rel='noopener'
+ return a
+}
 function renderMailboxes(){
  const body=clear($('mailbox-body')),s=state
- if(!s.mailboxes.length){para(body,'No inbox is registered yet. Add one above with a key you choose (for example gmail-personal) and its provider; then attach that mailbox’s read-only credential in the n8n workflow.','hint');return}
- table(body,['Key','Provider','Label','Status','Enabled','Last scan','Last success','Attachments','Stored','Duplicated','Imported','Needs review','Last error'],s.mailboxes.map(m=>[
-  m.key,m.provider,m.label,m.status,m.enabled?'yes':'no',
-  m.lastScanAt?String(m.lastScanAt).slice(0,16).replace('T',' '):'never',
-  m.lastOkAt?String(m.lastOkAt).slice(0,10):'—',
-  m.lastScan?m.lastScan.attachments:'—',m.lastScan?m.lastScan.stored:'—',m.lastScan?m.lastScan.duplicates:'—',
-  m.lastScan?m.lastScan.imported:'—',m.lastScan?m.lastScan.needsReview:'—',m.lastError||'—']))
+ if(!s.mailboxes.length){para(body,'No inbox is connected yet. Press Connect Gmail or Connect Outlook / Hotmail / Live above: the inbox is registered here and the n8n screen opens for your one-time read-only sign-in.','hint');return}
+ const total=k=>s.mailboxes.reduce((t,m)=>t+((m.totals&&m.totals[k])||0),0)
+ const grid=make('div','tiles');body.append(grid)
+ const connected=s.mailboxes.filter(m=>m.status==='connected').length
+ tile(grid,'Inboxes connected',String(connected),s.mailboxes.length+' registered · '+s.mailboxes.filter(m=>m.status==='pending').length+' waiting for authorisation')
+ tile(grid,'Documents discovered',String(total('discovered')),'attachments found in your inboxes')
+ tile(grid,'Imported',String(total('imported')),'statements the engine imported from them')
+ tile(grid,'Needing review',String(total('needsReview')),'kept and named, never silently dropped')
+ table(body,['Inbox','Provider','Status','Last successful scan','Discovered','Imported','Needing review','Last run','Authorise'],s.mailboxes.map(m=>{
+  const st=INBOX_STATE[m.status]||['sim',String(m.status).toUpperCase()]
+  const t=m.totals||{discovered:0,imported:0,needsReview:0}
+  const run=m.lastScan?(m.lastScan.status+' · '+m.lastScan.scanned+' messages · '+m.lastScan.attachments+' attachments'):'never'
+  const name=make('span','',m.label+' ')
+  name.append(make('small','',m.key))
+  return [name,PROVIDER_NAME[m.provider]||m.provider,tag(st[0],st[1]),
+   m.lastOkAt?String(m.lastOkAt).slice(0,10):'never',
+   String(t.discovered),String(t.imported),String(t.needsReview),
+   m.lastError?(run+' · error: '+m.lastError):run,
+   authoriseNode(m.provider,m.status==='connected')]
+ }))
+}
+async function connectInbox(provider){
+ const s=state
+ if(!s)return
+ const label=provider==='gmail'?'Personal Gmail':'Outlook / Hotmail / Live'
+ const key=provider+'-personal'
+ $('inbox-status').textContent='Registering the '+label+' inbox…'
+ if(!s.mailboxes.some(m=>m.provider===provider)){
+  await call('/api/mailbox',{method:'POST',body:{mailboxKey:key,provider,label,enabled:true}})
+ }
+ const link=inboxLink(provider)
+ if(link){
+  window.open(link,'_blank','noopener')
+  $('inbox-status').textContent='Inbox '+label+' registered. Sign in to that mailbox once in the n8n tab that just opened, then press Scan now.'
+ }else{
+  $('inbox-status').textContent='Inbox '+label+' registered, but the n8n authorisation link is not configured yet — open n8n → Credentials to authorise it, then press Scan now.'
+ }
+ await refresh()
 }
 async function addMailbox(){
  const key=$('mb-key').value.trim(),provider=$('mb-provider').value,label=$('mb-label').value.trim()
- if(!key||!label){$('live-status').textContent='Nothing changed · a key and a label are needed';return}
+ if(!key||!label){$('inbox-status').textContent='Nothing changed · a key and a label are needed';return}
  await call('/api/mailbox',{method:'POST',body:{mailboxKey:key,provider,label,enabled:true}})
  $('mb-key').value='';$('mb-label').value=''
- $('live-status').textContent='Inbox '+key+' registered — attach its read-only credential in the n8n workflow next'
+ $('inbox-status').textContent='Inbox '+key+' registered — authorise it in n8n, then press Scan now'
  await refresh()
 }
 async function scanNow(){
@@ -639,6 +690,8 @@ function init(){
  $('tx-search').addEventListener('input',()=>{if(state)renderTransactions()})
  $('doc-search').addEventListener('click',()=>{searchDocuments().catch(showError)})
  $('mailbox-form').addEventListener('submit',event=>{event.preventDefault();addMailbox().catch(showError)})
+ $('connect-gmail').addEventListener('click',()=>{connectInbox('gmail').catch(showError)})
+ $('connect-outlook').addEventListener('click',()=>{connectInbox('outlook').catch(showError)})
  $('mailbox-scan').addEventListener('click',()=>{scanNow().catch(showError)})
  const saved=store.read()
  if(saved){
