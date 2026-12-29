@@ -3,6 +3,42 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.15.0 · 2026-12-29 · PDF statements addressed by where each column is printed (`pdf/2`)
+
+Owner priority work in the private repository. A real bank PDF does not fill every column on every row
+— the money column a row has no figure in is simply not printed — and its figures are right-aligned,
+so a column *index* cannot address it. The new declared dialect `pdf/2` addresses each column by the
+x position its layout prints it at. No real statement content is recorded in either repository; every
+new assertion runs on synthetic files generated inside the suite.
+
+Added:
+- Private repository: `engine/pdf.mjs` gives every reconstructed line `xs` and `xe` beside `cells`
+  (the rounded left and right edge of each cell in the page's own text space); `engine/profiles.mjs`
+  accepts `pdf/2` — an integer anchor per column, `tolerance` (1–40, default 8) and `dateCarry` — and
+  refuses `tolerance` and `dateCarry` on every other dialect while `filterColumn`/`filterValue` stay
+  `csv/2`-only; `engine/adapters.mjs` `pdfAnchorRows` is the reader (a text column anchors on a cell's
+  left edge, a money column on its right edge, nearest anchor of its kind within tolerance, two cells
+  in one column refused, a figure within reach of no anchor refused as `Unmapped money cell` — never
+  dropped, a leading `£` stripped before the strict penny grammar, and `dateCarry` letting a row
+  inherit the date printed above it); `engine/stage.mjs` and `server/app.mjs` treat a `pdf/2` upload as
+  binary exactly as `pdf/1`.
+- Private repository tests: `tests/ingest.test.cjs` gains a synthetic anchored layout parsed through
+  `parseProfiled` to six rows and the full statement shape (header, right-aligned figures, rows in both
+  money columns, two rows carrying the date printed above them, a closing line), `xs`/`xe` pinned on
+  the reconstructed lines, the statement identical with `open`/`close` undeclared, wrong opening and
+  wrong closing refused, the same file without `dateCarry` refused, the `£`-stripped variant identical,
+  another layout refused, and each refusal named; and a Type0/Identity-H fixture whose text is glyph
+  codes read through the font's own ToUnicode CMap, on the page and inside a form XObject whose
+  resources name a *different* font object, so the form's text can only be read with the form's map.
+
+Verified:
+- Private `npm test`: 17 suites, exit 0 (the pg live half SKIPs without `PF_PG_URL`); public `npm test`
+  exit 0 with the register re-embedded for this version.
+
+Still open: the pipeline rollout in `TASKS.md` (n8n credentials, workflow activation, owner mailbox
+consent, the 24-month scan, payslip validation). A real statement's `pdf/2` profile is an
+owner-confirmed declaration written per layout — a layout is never guessed.
+
 ## v0.14.0 · 2026-12-28 · Automated financial document collection (M11)
 
 Owner milestone: collect financial documents from the owner's approved inboxes with n8n, keep every
