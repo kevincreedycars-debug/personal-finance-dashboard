@@ -17,6 +17,7 @@ Public page: the shell in `docs/` was rebuilt in v0.4.0 (five reporting periods,
 | M9 | Executive Assistant integration | PLANNED | M3, M7 |
 | M10 | Final security, reliability and operational validation | PLANNED | M2–M9 |
 | M11 | Automated financial document collection | **IN PROGRESS** (2026-12-28) — library, collection API, private bucket, n8n workflow and dashboard tabs built, deployed and tested on synthetic files; open: the owner's one-time inbox authorisations in n8n, activation of the schedule, and the first real inbox scan | M3, M7 |
+| M12 | Monthly performance and persistent device authorisation | **IN PROGRESS** (2026-12-30) — owner-directed: `engine/monthly.mjs` and the Monthly section on the published dashboard and the private client (v0.18.0), and one-time device authorisation with a Devices section and a device-code form on the sign-in gate (v0.17.0). Done and live; open: the stated net worth for Sep–Dec 2026 (B-11), the autumn statement coverage (B-12, B-08), categorisation and budget lines (B-13), device parity on the private origin, and the Android Chrome multi-file upload run | M3 |
 
 ## M1 · Development harness and baseline validation — DONE
 
@@ -146,3 +147,20 @@ Acceptance criteria:
 7. The dashboard shows coverage and missing information: Financial Documents (library, filters, downloads, Account coverage, Inbox connections), Income & Payslips, Business Finances (Under Construction), Subscriptions with projected year and trailing twelve months.
 8. Unauthenticated visitors cannot access records or documents: collection routes 401 without the collection token, owner routes 401 without a session, bucket anonymous read 400, anonymous list empty.
 9. Existing dashboard functionality continues working: private suites and the public suite green; live signed-in `/api/state` unchanged in every earlier field.
+
+## M12 · Monthly performance and persistent device authorisation
+
+Objective (owner instruction, 2026-12-30): answer "how did each month actually go?" from the owner's own ledger — money in, money out, what was saved, what is committed, and what the owner's net-worth sheet states beside the bank — with the newest month as the baseline, and stop asking the owner for a sign-in code again on a device they have already authorised.
+Depends on: M3 (the hosted runtime). As built: `CHANGELOG.md` v0.17.0 and v0.18.0; tasks and findings: `TASKS.md` §10.
+
+Acceptance criteria:
+1. One row per calendar month from the engine, integer pennies, transfers excluded, an empty ledger returning nulls rather than zeros, pinned by a synthetic suite in the private repository (`tests/monthly.test.cjs`) and exercised on the live function.
+2. Money in split into repeating and one-off credits, money out into committed and variable, savings rate as a whole percent, the largest debits per month and the biggest description-level movers against the month before — computed in the function, formatted by the page, never computed in the browser.
+3. The newest month is the baseline, carries `partial` when its statements stop before month end, and is never annualised.
+4. Where the owner's sheet states a month, the stated change sits beside the bank's own net and any difference is named unreconciled; where the sheet is silent the month says so and a gap is raised. No figure is estimated.
+5. A device authorised once stays signed in: a single-use, ten-minute, eight-character code shown on a signed-in device, redeemed for a long-lived authorisation (idle 90 days, dead at 365 days), revocable per device, capped at twelve, never stored in clear; a device-code form on the sign-in gate and a Devices section listing every authorisation.
+6. The page's network boundary is unchanged: one `connect-src` origin, bearer session only, no key, token or credential in `docs/`, and no real figure, balance, counterparty name or statement record in any tracked file.
+7. Both suites green; the function redeployed and the live signed-in `/api/state` carrying `monthly` and the device routes.
+
+Open: B-11 (stated net worth for Sep–Dec 2026), B-12 and B-08 (autumn statement coverage), B-13 (categorisation and budget lines), device parity on the private origin, and the Android Chrome multi-file upload run.
+

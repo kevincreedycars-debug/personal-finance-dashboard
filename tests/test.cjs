@@ -28,11 +28,17 @@ assert.equal(await p.locator('#signin h1').innerText(),'Sign in')
 assert.equal(await p.locator('#signin-form label[for=si-user]').innerText(),'Username')
 assert.equal(await p.locator('#signin-form label[for=si-pass]').innerText(),'Password')
 assert.equal(await p.locator('#si-go').innerText(),'Sign in')
+// v0.17.0 device authorisation: a second, password-free way in, once per device. The code is shown on
+// a device that is already signed in and typed here; this offline suite never calls the function.
+assert.equal(await p.locator('#device-form label[for=si-code]').innerText(),'Device code')
+assert.equal(await p.locator('#si-code-go').innerText(),'Authorise this device')
+assert.equal(await p.locator('#device-live h2').textContent(),'Devices')
+assert.equal(await p.locator('#device-new').textContent(),'Authorise a new device')
 assert.equal(await p.evaluate(()=>document.querySelector('#app').hidden),true)
 assert.equal(await p.locator('#signout').textContent(),'Sign out')
 assert.equal(await p.locator('#signout-all').textContent(),'Sign out everywhere')
 assert.deepEqual(await p.locator('.nav a').evaluateAll(list=>list.map(a=>a.textContent)),
- ['Overview','Budget','Transactions','Accounts','Net Worth','Subscriptions','Financial Documents','Income & Payslips','Upload Statements','Business Finances'])
+ ['Overview','Budget','Transactions','Accounts','Net Worth','Monthly','Subscriptions','Financial Documents','Income & Payslips','Upload Statements','Business Finances','Devices'])
 assert.equal(await p.locator('#upload-live h2').textContent(),'Upload latest statements')
 assert.equal(await p.locator('#cloud-upload').textContent(),'Upload latest statements')
 // v0.14.0 sections exist and are empty while signed out: nothing is listed without a live session.
@@ -40,6 +46,17 @@ assert.equal(await p.locator('#docs-live h2').textContent(),'Financial documents
 assert.equal(await p.locator('#income-live h2').textContent(),'Income & payslips')
 assert.match(await p.locator('#business-live h2').textContent(),/Business Finances/)
 assert.match(await p.locator('#business-live').innerText(),/UNDER CONSTRUCTION/)
+// v0.18.0 monthly performance: one line per calendar month, the newest month the baseline, and a
+// month the net-worth sheet does not state named as not stated rather than shown as zero.
+assert.equal(await p.locator('#monthly-live h2').textContent(),'Monthly performance')
+assert.match(await p.locator('#monthly-live').innerText(),/baseline/i)
+{
+ const cloud=fs.readFileSync(path.join(__dirname,'..','docs','assets','cloud.js'),'utf8')
+ assert.match(cloud,/function renderMonthly\(\)/,'the monthly section is drawn from the function’s own model')
+ assert.match(cloud,/state\.monthly/,'the page reads the monthly model the function computed, never its own')
+ assert.match(cloud,/unreconciled/,'a difference between the sheet and the bank is named')
+ assert.match(cloud,/incomeExceptional/,'regular income is kept apart from a one-off receipt')
+}
 assert.equal(await p.locator('#mailbox-scan').textContent(),'Scan now')
 // v0.16.0 Inbox connections: one button per mailbox provider, the n8n authorisation screen reached
 // from a link the function hands the page, and no n8n address anywhere in the published files.
@@ -51,8 +68,20 @@ for(const f of ['index.html','assets/cloud.js','assets/site.css','assets/app.js'
  const src=fs.readFileSync(path.join(__dirname,'..','docs',f),'utf8')
  assert.doesNotMatch(src,/silver17|app\.n8n\.cloud|n8n\.cloud\/home/,f+' carries no n8n workspace address — the function supplies the link at run time')
 }
+// v0.17.0 device authorisation is asked for through the one function origin and nowhere else, and no
+// key, service-role secret or token literal is written into the page: the code is proof and the
+// device's own token is issued per request.
+{
+ const cloud=fs.readFileSync(path.join(__dirname,'..','docs','assets','cloud.js'),'utf8')
+ assert.equal((cloud.match(/https?:\/\/[^'"\s]+/g)||[]).filter(u=>u!=='http://www.w3.org/2000/svg')
+  .every(u=>u.startsWith('https://ykqwbtfcvvnzfyrvctsc.supabase.co/')),true,'the page names exactly one origin')
+ assert.match(cloud,/\/api\/device\/enrol/,'a device is authorised through the function')
+ assert.match(cloud,/\/api\/device\/code/,'the one-time code is issued by the function')
+ assert.match(cloud,/\/api\/device\/revoke/,'a device is revoked through the function')
+ assert.doesNotMatch(cloud,/service_role|apikey|eyJ[A-Za-z0-9_-]{12,}/,'no key or token literal in the page')
+}
 assert.equal(await p.locator('#doc-search').textContent(),'Search library')
-for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox or payslip is rendered while signed out')
+for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code','monthly-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox, payslip, device or month is rendered while signed out')
 assert.equal(await p.evaluate(()=>localStorage.getItem('pf-live-session-v1')),null)
 for(const id of ['ov-tiles','budget-live-body','tx-body','accounts-body','worth-body','subs-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No financial record is rendered while signed out')
 await fits()
@@ -118,9 +147,9 @@ await has('Weekly wealth change','#overview');await fits()
 const reg=require('../tools/register.cjs'),app=fs.readFileSync(path.join(__dirname,'../docs/assets/app.js'),'utf8')
 const live=reg.register()
 assert.deepStrictEqual(reg.embedded(app),live,'docs/assets/app.js register is stale: run npm run register')
-assert.equal(live.milestones.length,11);assert.equal(await p.innerText('#version'),live.version)
+assert.equal(live.milestones.length,12);assert.equal(await p.innerText('#version'),live.version)
 assert.equal(await p.locator('#progress table').first().locator('tbody tr').count(),live.milestones.length)
-await has('M10','#progress');await has('M11','#progress');await has('Owner decisions outstanding','#progress')
+await has('M10','#progress');await has('M11','#progress');await has('M12','#progress');await has('Owner decisions outstanding','#progress')
 for(const b of live.blockers.filter(x=>x.state==='OPEN'))await has(b.id,'#progress')
 await has('OPERATIONAL · BROWSER DEMO','#progress');await has('SIMULATED PLACEHOLDER','#progress');await fits()
 // Uncategorised review:

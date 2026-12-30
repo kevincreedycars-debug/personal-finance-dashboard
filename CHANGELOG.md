@@ -3,6 +3,99 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.18.0 · 2026-12-30 · Monthly performance: one line per month, and the newest month is the baseline
+
+The owner asked to see how each month actually went — money in, money out, what was saved, what was
+committed, and what their own net-worth sheet states beside the bank ledger — and to have the
+August–November 2026 deterioration explained rather than described. The figures now come from the
+engine, one row per calendar month, and the page renders them without calculating anything itself.
+
+Added:
+- **Monthly performance** section on the published dashboard (nav `Monthly`, `<article
+  id=monthly-live>`): tiles for the baseline month (net, money in with its savings rate, money out,
+  months on record), a month selector that explains any month, the whole record as one table (money
+  in, regular income, one-off income, money out, committed payments, net, savings rate, what the sheet
+  states, what is unreconciled, days covered), and a plain-English paragraph per month.
+- Private `engine/monthly.mjs` (exported from `engine/index.mjs`, `MONTHLY = {incomeMonths: 3,
+  movers: 5, largest: 3}`): `recurringIncome(ledger, {t, months})` — credits from the same description
+  in at least three separate months inside the twelve-month window, median typical — and
+  `monthlyPerformance(ledger, {stated, t})` — `income`, `spend`, `net`, `savingsRate`, `committed`
+  against `variable`, `incomeRecurring` against `incomeExceptional`, `topOut` (three largest debits),
+  `movers` (five biggest description changes against the month before, none for the first month),
+  `stated` (opening, closing, change and `unreconciled = change − net`, null when the sheet is silent),
+  `vsPrev`/`vsNext`, `coverage {days, of, complete}`, the newest month flagged `baseline` with
+  `partial`. Transfers are excluded and money is integer pennies throughout; an empty ledger returns
+  nulls, never zeros.
+- `/api/state` carries `monthly`, and two gaps name what the model cannot resolve: one naming the count
+  and the largest of the months where the sheet and the ledger differ, one when the baseline month has
+  no stated figure (private `server/app.mjs` `stateFor()`).
+- Private `private/index.html` + `private/assets/app.js` render the same section from the same state.
+- Documentation: `ARCHITECTURE.md` §8.1 records the monthly model and device authorisation as built (one
+  `connect-src` origin, bearer session only); `README.md` gains a **Monthly performance and authorised
+  devices** section and the navigation list; `ROADMAP.md` M12 and `TASKS.md` §10 carry the criteria and
+  the tasks. `npm run register` re-embedded the register — now 12 milestones and 13 blockers — and
+  `tests/test.cjs` asserts 12 milestones plus `M12` in the progress tab.
+
+Verified live (2026-12-30, Edge Function `pf` redeployed by `tools/deploy-edge.cjs`): `/api/state`
+returns twelve months, 2026-01 → 2026-12, `from` 2026-01-02, `asOf` 2026-12-24, the newest month
+flagged `baseline` and `partial`, the recurring committed list, the recurring income list, and the
+gaps naming how many months the sheet and the ledger differ on (and the largest) plus the baseline
+month's missing stated figure. Read from the owner's own rows only; nothing is estimated. **No month
+total, balance, counterparty name or statement figure appears in this file** — `AGENTS.md` §3 rule 1:
+the owner reads them on the dashboard.
+
+What the record says about the August–November deterioration (shape only, deliberately no figures):
+- It is an **income** fall, not a spending rise. Committed outgoings barely moved all year at about the
+  same monthly figure, and November's money out was close to August's.
+  Money in fell, and the fall sits entirely in the two repeating credit streams — one of them swings
+  widely from month to month, the other eased slightly — together with one-off receipts in August and
+  none in November. Nothing in the ledger supports calling it a cost-of-living story.
+- October's dip has a different cause: money out was near its highest of the year, nearly three-quarters
+  of it not committed, and the largest single line was a card payment, the biggest debit of the year
+  and far larger than the same payment the month after; income that month was well above average.
+  November's spending came back near its usual level; its income was among the lowest of the year.
+- The stated November change sits below the bank's own net for the month. That
+  difference is named **unreconciled**, not explained: it cannot be derived without the card statement
+  the owner has not yet imported (B-08) and the five skipped weekly statements (B-12), and a card
+  repayment inside the bank ledger still counts as money out until that description is categorised
+  Transfer (B-13).
+
+Open, recorded rather than papered over: the net-worth sheet's stated months still stop at Aug 26 and
+revisions have no supersede path (B-11); every row is still category `Review` and no budget line is
+set, so category totals and budget-versus-actual are empty (B-13); the Amex statement and its opening
+are still missing (B-08).
+
+## v0.17.0 · 2026-12-30 · Persistent device authorisation: one code, once per device
+
+The owner asked not to be asked for a sign-in code again on their own devices. A device is now
+authorised once, with an eight-character code shown on a device that is already signed in.
+
+Added:
+- Private migration `0009_device_authorisation.sql` in both dialects (the `device_code` table and the
+  `kind`/`label` columns on `session`), `device_code` added to `db/mirror.mjs` `TABLES`, and
+  `db/auth.mjs` `requestDeviceCode`, `enrolDevice`, `deviceList` and `revokeDevice`. A device
+  authorisation is a session row with `kind = 'device'`: idle for 90 days, dead after 365 days however
+  often it is used, revocable on the device itself, from the owner's device list, or by a password
+  change. The code lives ten minutes, is single use, allows five attempts, is never stored in clear
+  (`sha256(ownerId + ':' + code)`), and its alphabet (`ABCDEFGHJKLMNPQRSTUVWXYZ23456789`) omits the
+  characters that are easy to confuse between two screens. At most twelve live devices.
+- Routes on the function: `POST /api/device/code` (signed in), `POST /api/device/enrol` (the code is
+  the proof; the response carries that device's own session token and sets no cookie),
+  `GET /api/devices`, `POST /api/device/revoke`. The bearer transport the published page already uses
+  is unchanged, so no new origin, key or secret enters `docs/`.
+- On the published page: a **Devices** section (nav `Devices`, `<article id=device-live>`) listing
+  every authorisation with its label, when it was created, last used and revoked, which one is the
+  device asking, an **Authorise a new device** button that shows the one-time code once, and a revoke
+  button per device; and on the sign-in gate a device-code form (`#device-form`, `#si-code`,
+  `#si-code-go`, `#si-device`) that exchanges the code for this device's own authorisation. A 401 now
+  says the device is no longer authorised and returns the page to the gate with `endSession`.
+- `tests/device.test.cjs` (private) plus updated m3/pg/hosted/private suites; `tests/test.cjs` gains
+  the markup assertions and a source guard for the four device routes.
+
+Verified live (2026-12-30): `/api/device/enrol` answers 400 for an unknown or short code, and
+`/api/device/code`, `/api/devices`, `/api/device/revoke` answer 401 rather than 404 when not signed
+in, so the deployed function is the build that carries the routes.
+
 ## v0.16.0 · 2026-12-29 · Inbox connections made one-click, and the collection path verified live
 
 Owner priority work: activate automated financial document collection. The mailboxes themselves are

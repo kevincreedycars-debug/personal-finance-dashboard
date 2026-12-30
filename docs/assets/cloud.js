@@ -2,11 +2,14 @@
 // Function at API. Every financial record lives in the owner's Supabase database and is reached only
 // through that function. Sign-in posts the staging username and password to /api/session; Supabase
 // Auth decides, and the function returns a session token this page keeps in localStorage under KEY
-// so the owner stays signed in between visits. The token travels as `Authorization: Bearer …` (a
-// cookie set by the function's origin would be a third-party cookie in this page's fetches), and
-// every write carries the session's CSRF header. Nothing read from the owner's statements is stored
-// in this browser: rows, balances and reports are fetched into the tab's memory, drawn, and dropped
-// on sign-out or reload. The page is served under `connect-src` limited to that one origin.
+// so the owner stays signed in between visits. A device can instead be authorised once (owner
+// instruction 2026-12-30): a signed-in device shows a one-time eight-character code, the new device
+// types it into /api/device/enrol and is given its own long-lived device authorisation, so that
+// device is never asked to sign in again. The token travels as `Authorization: Bearer …` (a cookie
+// set by the function's origin would be a third-party cookie in this page's fetches), and every
+// write carries the session's CSRF header. Nothing read from the owner's statements is stored in
+// this browser: rows, balances and reports are fetched into the tab's memory, drawn, and dropped on
+// sign-out or reload. The page is served under `connect-src` limited to that one origin.
 (()=>{
 'use strict'
 const API='https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf'
@@ -78,7 +81,16 @@ function lineChart(parent,{label,points,values}){
  parent.append(wrap)
  return wrap
 }
-let session=null,state=null,period=0,upload=null,docList=null
+let session=null,state=null,period=0,upload=null,docList=null,devices=null,deviceCode=null
+// The name this device gives itself when it is authorised, so the owner can tell the devices apart in
+// the Devices list. Read from what the browser already reports; nothing about the owner is derived.
+function deviceName(){
+ const ua=String(navigator.userAgent||''),plat=(navigator.userAgentData&&navigator.userAgentData.platform)||''
+ const phone=/Android|iPhone|iPad|Mobile/i.test(ua)||/Android|iOS/i.test(plat)
+ const os=/Android/i.test(ua+plat)?'Android':/iPhone|iPad|iOS/i.test(ua+plat)?'iPhone / iPad':/Windows/i.test(ua+plat)?'Windows':/Mac/i.test(ua+plat)?'Mac':/CrOS/i.test(ua)?'Chromebook':'this device'
+ const browser=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser'
+ return (phone?'Phone':'Computer')+' · '+os+' · '+browser
+}
 const store={
  read(){
   try{
@@ -101,7 +113,9 @@ async function call(path,{method='GET',body,auth=true}={}){
    body:body===undefined?undefined:JSON.stringify(body)})
  }catch(error){throw Error('Cannot reach the dashboard service — check the connection and try again')}
  const data=await res.json().catch(()=>null)
- if(res.status===401&&auth){endSession('Your session has ended — sign in again.');throw Error('Session ended')}
+ if(res.status===401&&auth){endSession(session&&session.kind==='device'
+  ?'This device is no longer authorised — on a device that is still signed in press Authorise a new device, then type the code here.'
+  :'Your session has ended — sign in again.');throw Error('Session ended')}
  if(!res.ok)throw Error((data&&data.error)||('Request failed ('+res.status+')'))
  return data
 }
@@ -112,12 +126,13 @@ function showError(error){
 }
 
 function endSession(message){
- session=null;state=null;upload=null
+ session=null;state=null;upload=null;devices=null;deviceCode=null
  store.clear()
- for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body'])clear($(id))
+ for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code'])clear($(id))
  docList=null
- for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open']){const n=$(id);if(n)n.value=''}
- const inboxLine=$('inbox-status');if(inboxLine)inboxLine.textContent=''
+ monthPick=null
+ for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open','si-code']){const n=$(id);if(n)n.value=''}
+ for(const id of ['inbox-status','device-status','si-device']){const n=$(id);if(n)n.textContent=''}
  $('cloud-confirm').disabled=true
  $('app').hidden=true;$('signin').hidden=false
  $('si-status').textContent=message||''
@@ -126,10 +141,26 @@ async function signIn(username,password){
  $('si-status').textContent='Signing in…'
  const out=await call('/api/session',{method:'POST',auth:false,body:{username,password}})
  if(!out||!out.token||!out.csrfToken)throw Error('The sign-in response carried no session')
- session={token:out.token,csrfToken:out.csrfToken,username}
+ session={token:out.token,csrfToken:out.csrfToken,username,kind:'session'}
  store.write(session)
  $('si-pass').value=''
  $('si-status').textContent=''
+ await openApp()
+}
+// Authorise this device once with the eight-character code shown on a device that is already signed
+// in. The code is the whole proof — this call carries no password — and the answer is this device's
+// own long-lived authorisation, kept in localStorage under the same key as a sign-in so a reload
+// finds it and never asks again. Nothing else about the owner is stored.
+async function enrolDevice(raw){
+ const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
+ if(code.length!==8){$('si-device').textContent='The device code is eight characters — read it from Devices on a device that is already signed in.';return}
+ $('si-device').textContent='Authorising this device…'
+ const out=await call('/api/device/enrol',{method:'POST',auth:false,body:{code,label:deviceName()}})
+ if(!out||!out.token||!out.csrfToken)throw Error('The authorisation response carried no device token')
+ session={token:out.token,csrfToken:out.csrfToken,username:'finance-admin',kind:'device',label:out.label,expiresAt:out.expiresAt}
+ store.write(session)
+ $('si-code').value=''
+ $('si-status').textContent='';$('si-device').textContent=''
  await openApp()
 }
 async function signOut(path){
@@ -137,9 +168,57 @@ async function signOut(path){
  endSession('Signed out.')
 }
 async function openApp(){
- $('who').textContent=session.username||'finance-admin'
+ $('who').textContent=session.kind==='device'?(session.label||'this device'):(session.username||'finance-admin')
  $('signin').hidden=true;$('app').hidden=false
  await refresh()
+ // The device list is a convenience: a function that predates device authorisation answers 404 and
+ // the dashboard works exactly as before.
+ try{await loadDevices()}catch(error){$('device-status').textContent=error&&error.message&&error.message!=='Not found'?error.message:''}
+}
+// Devices: the one-time code is generated here, on a device that is already signed in, and typed on
+// the device being authorised. The code is shown once and never stored by the page.
+async function loadDevices(){
+ const out=await call('/api/devices')
+ devices={list:out.devices||[],current:out.current||null}
+ renderDevices()
+}
+const day=v=>v?String(v).slice(0,10):'—'
+function renderDevices(){
+ const body=clear($('device-body')),list=devices?devices.list:[]
+ if(!list.length){
+  para(body,'No device has been authorised yet. Press Authorise a new device above, then type the code it shows on the device you want to stay signed in. This browser keeps signing in with the password until you authorise it.','hint')
+  return
+ }
+ table(body,['Device','Authorised','Last used','Valid until','Status',''],list.map(d=>{
+  const mine=devices.current===d.id
+  const name=make('span','',d.label+(mine?' (this device)':''))
+  const live=d.live&&!d.revokedAt
+  const status=live?tag('','LIVE'):tag('no',d.revokedAt?'REVOKED':'EXPIRED')
+  const button=live?(()=>{const b=make('button','','Revoke');b.type='button';b.addEventListener('click',()=>revokeDeviceRow(d).catch(showError));return b})():'—'
+  return [name,day(d.createdAt),day(d.lastSeenAt),day(d.expiresAt),status,button]
+ }))
+ para(body,'An authorised device stays signed in for as long as you use it (ninety days without use ends it, and a year is the hard stop). Revoking one — or pressing Sign out on that device — ends its access at once and keeps the row here as the record.','hint')
+}
+async function issueDeviceCode(){
+ // The device being authorised names itself when it enrols, so the code is issued without a name:
+ // this is only the default should that device send none.
+ $('device-status').textContent='Generating a one-time code…'
+ const out=await call('/api/device/code',{method:'POST',body:{label:'New device'}})
+ deviceCode=out
+ const box=clear($('device-code'))
+ const grid=make('div','tiles');box.append(grid)
+ tile(grid,'One-time device code',out.code.slice(0,4)+'-'+out.code.slice(4),'type it on the device you are authorising')
+ tile(grid,'Usable until',String(out.expiresAt).slice(11,16)+' UTC','ten minutes, once only, five tries')
+ para(box,'On the device you want to authorise, open this page, type '+out.code.slice(0,4)+'-'+out.code.slice(4)+' under Authorise this device and press the button. That device then stays signed in without another sign-in.','hint')
+ $('device-status').textContent='Code generated — it works once and never again.'
+}
+async function revokeDeviceRow(device){
+ $('device-status').textContent='Revoking '+(device.label||'device')+'…'
+ const out=await call('/api/device/revoke',{method:'POST',body:{deviceId:device.id}})
+ await loadDevices()
+ $('device-status').textContent=out&&out.revoked
+  ?(device.label||'That device')+' is revoked — its next request is refused.'
+  :'That device was already revoked or is not yours.'
 }
 async function refresh(){
  state=await call('/api/state?period='+period)
@@ -164,6 +243,7 @@ function render(){
  renderAccounts()
  renderWorth()
  renderSubs()
+ renderMonthly()
  renderDocuments()
  renderCoverage()
  renderMailboxes()
@@ -416,6 +496,52 @@ function renderSubs(){
  para(body,'Every figure is from your own imported rows. An annual price and a saving appear only when a collected document states the annual price — none is ever invented.','hint')
 }
 
+// Monthly performance (v0.15.0): one line per calendar month, from the function's own monthly model,
+// which reads the owner's rows only. The newest month is the baseline later months are measured from.
+// A month the net-worth sheet does not state says so instead of showing a zero, and a difference
+// between the sheet and the bank is named as unreconciled rather than explained away.
+let monthPick=null
+const signed=v=>(v<0?'-':'+')+money(Math.abs(v))
+const rateText=v=>v===null||v===undefined?'—':v+'%'
+function monthSentence(m,prev){
+ const bits=[m.label+': '+money(m.income)+' came in and '+money(m.spend)+' went out, so '+
+  (m.net>=0?signed(m.net)+' was saved':signed(m.net)+' — more went out than came in')+'.']
+ if(prev)bits.push('Against '+prev.label+', money in was '+signed(m.income-prev.income)+
+  ' and money out was '+signed(m.spend-prev.spend)+'.')
+ bits.push(m.incomeExceptional
+  ?'Regular income was '+money(m.incomeRecurring)+' and one-off receipts were '+money(m.incomeExceptional)+' — kept apart so a bonus is never read as salary.'
+  :'All of it was regular income; no one-off receipt came in.')
+ bits.push('Committed payments were '+money(m.committed)+' of the '+money(m.spend)+' that went out, leaving '+
+  money(m.variable)+' of other spending.')
+ bits.push(m.stated
+  ?'Your net-worth sheet states '+signed(m.stated.change)+' for the month against '+signed(m.net)+
+   ' in the bank ledger: '+(m.stated.unreconciled===0?'the two agree.':
+    money(Math.abs(m.stated.unreconciled))+' is unreconciled — named here, not hidden.')
+  :'Your net-worth sheet states no figure for this month, so its change in net worth is not reconciled against the bank ledger.')
+ if(!m.coverage.complete)bits.push('Statements cover '+m.coverage.days+' of '+m.coverage.of+
+  ' days, so this month is partial and its figures cover only those days.')
+ return bits.join(' ')
+}
+function renderMonthNote(mp){
+ const box=clear($('month-detail')),row=mp.rows.find(r=>r.month===monthPick)||mp.rows[mp.rows.length-1]
+ const i=mp.rows.indexOf(row),prev=i>0?mp.rows[i-1]:null
+ if(row.baseline)para(box,'Baseline month: later months are measured from '+row.label+'.','hint')
+ para(box,monthSentence(row,prev))
+ const wrap=make('div');box.append(wrap)
+ kv(wrap,'Money in',money(row.income)+' · regular '+money(row.incomeRecurring)+' · one-off '+money(row.incomeExceptional))
+ kv(wrap,'Money out',money(row.spend)+' · committed '+money(row.committed)+' · other '+money(row.variable))
+ kv(wrap,'Net and rate',signed(row.net)+' · savings rate '+rateText(row.savingsRate))
+ kv(wrap,'Days covered',row.coverage.days+' of '+row.coverage.of+(row.coverage.complete?' · complete':' · partial'))
+ kv(wrap,'Net-worth sheet',row.stated
+  ?signed(row.stated.change)+' stated · '+signed(row.net)+' in the bank · '+
+   (row.stated.unreconciled===0?'agrees':money(Math.abs(row.stated.unreconciled))+' unreconciled')+
+   ' · '+row.stated.asOf
+  :'no figure stated for this month')
+ if(row.movers.length)table(wrap,['Biggest mover against '+prev.label,'Then','Now','Change'],
+  row.movers.map(m=>[m.description,money(m.was),money(m.now),signed(m.change)]))
+ if(row.topOut.length)table(wrap,['Largest payment this month','Amount','Kept every month'],
+  row.topOut.map(t=>[t.description,money(t.amount),t.recurring?'yes':'no']))
+}
 const OUTCOME={accept:['','WOULD IMPORT'],incomplete:['sim','NEEDS OPENING'],skip:['plan','SKIPPED'],reject:['no','REFUSED']}
 async function runCheck(files){
  $('cloud-status').textContent='Checking '+files.length+' file'+(files.length===1?'':'s')+'…'
@@ -550,6 +676,35 @@ async function searchDocuments(){
  renderDocuments()
  $('doc-status').textContent=out.documents.length+' document'+(out.documents.length===1?'':'s')+' match'
 }
+function renderMonthly(){
+ const body=clear($('monthly-body')),mp=state&&state.monthly
+ if(!mp||!mp.rows.length){para(body,'No statement has been imported yet, so there is no month to report.','hint');return}
+ const base=mp.baseline,rows=mp.rows.slice().reverse()
+ const grid=make('div','tiles');body.append(grid)
+ tile(grid,'Baseline · '+base.label,signed(base.net),'money in less money out · '+base.from+' → '+base.to+
+  (base.partial?' · partial month, statements stop on '+base.to:''))
+ tile(grid,'Money in · '+base.label,money(base.income),'savings rate '+rateText(base.savingsRate))
+ tile(grid,'Money out · '+base.label,money(base.spend),'committed payments plus everything else')
+ tile(grid,'Months on record',String(rows.length),rows[rows.length-1].label+' → '+rows[0].label+', one line each')
+ if(!monthPick||!rows.some(r=>r.month===monthPick))monthPick=base.month
+ const pick=make('select');pick.id='month-pick';pick.setAttribute('aria-label','Month to explain')
+ for(const r of rows){
+  const o=make('option');o.value=r.month;o.textContent=r.label+(r.baseline?' · baseline':'')
+  if(r.month===monthPick)o.selected=true
+  pick.append(o)
+ }
+ row(body,'Explain a month',pick)
+ const detail=make('div');detail.id='month-detail';body.append(detail)
+ renderMonthNote(mp)
+ pick.addEventListener('change',()=>{monthPick=pick.value;renderMonthNote(mp)})
+ table(body,['Month','Money in','Regular income','One-off income','Money out','Committed','Net','Saved','Sheet states','Unreconciled','Days'],
+  rows.map(r=>[r.label+(r.baseline?' · baseline':''),money(r.income),money(r.incomeRecurring),
+   money(r.incomeExceptional),money(r.spend),money(r.committed),signed(r.net),rateText(r.savingsRate),
+   r.stated?signed(r.stated.change):'not stated',
+   r.stated?(r.stated.unreconciled===0?'agrees':money(Math.abs(r.stated.unreconciled))):'—',
+   r.coverage.days+'/'+r.coverage.of]))
+ para(body,'Money in and money out leave out transfers, as everywhere else. A payment to a card you also hold counts as money out until that exact description is categorised Transfer, so a card repayment is not told apart here. Your net-worth sheet is quoted as it states it and is never recalculated into these figures.','hint')
+}
 function renderCoverage(){
  const body=clear($('coverage-body')),s=state
  if(!s.accounts.length){para(body,'No account is registered yet.','hint');return}
@@ -680,6 +835,14 @@ function init(){
   signIn(username,password).catch(error=>{$('si-status').textContent=error.message})
  })
  $('signout').addEventListener('click',()=>{signOut('/api/logout').catch(showError)})
+ if($('device-form'))$('device-form').addEventListener('submit',event=>{
+  event.preventDefault()
+  const code=$('si-code').value
+  if(!code.trim()){$('si-device').textContent='Type the eight-character code shown in Devices on your signed-in device.';return}
+  enrolDevice(code).catch(error=>{$('si-device').textContent=error&&error.message?error.message:'That device could not be authorised'})
+ })
+ $('device-new').addEventListener('click',()=>{issueDeviceCode().catch(showError)})
+ $('device-refresh').addEventListener('click',()=>{loadDevices().then(()=>{$('device-status').textContent='Device list refreshed.'}).catch(showError)})
  $('signout-all').addEventListener('click',()=>{signOut('/api/logout/all').catch(showError)})
  $('ov-period').addEventListener('change',()=>{period=$('ov-period').selectedIndex;refresh().catch(showError)})
  $('cloud-upload').addEventListener('click',()=>$('cloud-files').click())
@@ -695,10 +858,11 @@ function init(){
  $('mailbox-scan').addEventListener('click',()=>{scanNow().catch(showError)})
  const saved=store.read()
  if(saved){
-  // A session kept from an earlier visit is tried once; the page fetches nothing until it is asked
-  // and the function answers only to a live session.
+  // A session kept from an earlier visit — a browser sign-in or this device's own authorisation — is
+  // tried once; the page fetches nothing until it is asked and the function answers only to a live
+  // session. An authorised device therefore opens straight back into the dashboard.
   session=saved
-  $('who').textContent=saved.username||'finance-admin'
+  $('who').textContent=saved.kind==='device'?(saved.label||'this device'):(saved.username||'finance-admin')
   openApp().catch(error=>{if(error&&error.message!=='Session ended')$('si-status').textContent=error.message})
  }
 }
