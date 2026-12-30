@@ -40,9 +40,10 @@ Verified live (2026-12-30, Edge Function `pf` redeployed by `tools/deploy-edge.c
 returns twelve months, 2026-01 → 2026-12, `from` 2026-01-02, `asOf` 2026-12-24, the newest month
 flagged `baseline` and `partial`, the recurring committed list, the recurring income list, and the
 gaps naming how many months the sheet and the ledger differ on (and the largest) plus the baseline
-month's missing stated figure. Read from the owner's own rows only; nothing is estimated. **No month
-total, balance, counterparty name or statement figure appears in this file** — `AGENTS.md` §3 rule 1:
-the owner reads them on the dashboard.
+month's missing stated figure. Read from the owner's own rows only; nothing is estimated. GitHub
+Pages now serves the register at v0.18.0 with the `Monthly` and `Devices` sections in the page.
+**No month total, balance, counterparty name or statement figure appears in this file** — `AGENTS.md`
+§3 rule 1: the owner reads them on the dashboard.
 
 What the record says about the August–November deterioration (shape only, deliberately no figures):
 - It is an **income** fall, not a spending rise. Committed outgoings barely moved all year at about the
@@ -94,7 +95,10 @@ Added:
 
 Verified live (2026-12-30): `/api/device/enrol` answers 400 for an unknown or short code, and
 `/api/device/code`, `/api/devices`, `/api/device/revoke` answer 401 rather than 404 when not signed
-in, so the deployed function is the build that carries the routes.
+in, so the deployed function is the build that carries the routes. Signed in, `GET /api/devices`
+answers with no device authorised yet, and `POST /api/device/code` returns an eight-character code
+usable for ten minutes; the probe session was logged out afterwards. No device was enrolled from
+here on purpose: the first real authorisation is the owner's own, on the phone.
 
 ## v0.16.0 · 2026-12-29 · Inbox connections made one-click, and the collection path verified live
 
