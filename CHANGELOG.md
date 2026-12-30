@@ -3,6 +3,51 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.19.0 · 2026-12-30 · Revised net-worth figures, the monthly review and Android Chrome verified
+
+The owner supplied an updated net-worth sheet (Sep–Dec 2026), asked for a month-by-month reconciliation
+of the apparent autumn decline that does not assume it is discretionary spending, and asked for the
+private origin's device authorisation and a mobile multi-file upload to be finished and verified.
+All three, with the owner's own rows only.
+
+Added:
+- **Monthly review** section on the published dashboard (nav `Monthly review`, `<article
+  id=review-live>`): for any month in the last six — what the net-worth sheet states beside the
+  current account's own net, the difference named **unexplained by this account**, money in and money
+  out against the month before, the largest payments, payments to **cards registered here** (money
+  moving to settle card spending that is not in the ledger until the card's statement is imported),
+  payments seen in no other month of the window, rows marked `Transfer`, and a plain-English account
+  of the month. Private `engine/decline.mjs` (`REVIEW`, `wealthReview(ledger, {stated, cards, t})`)
+  computes it; `/api/state` carries `monthlyReview` and two more gaps (a month the sheet does not
+  state, and a sheet whose next stated month does not open at the previous close).
+- **Audited supersede for a revised historical figure** (private migration
+  `0010_history_supersede.sql` in both dialects, `db/history.mjs`, `tools/import-history.cjs
+  --reason`): the earlier row keeps its figures for ever and is marked superseded, the revised row is
+  appended, and `history_revision` records prior and new net worth, actor, reason and moment. A
+  changed figure with no reason is still refused. Revised figures are listed in **Net worth** on the
+  dashboard with who revised them, when and why.
+- O-09: device authorisation on the private origin — `#device-form` on `private/sign-in.html`,
+  `#devices` on `private/index.html`, bearer token in `localStorage['pf-private-device-v1']`, and a
+  device session cookie from `/api/device/enrol` so the device opens the private page without signing
+  in.
+- O-10: Android Chrome verification (Playwright Pixel 7 profile): two CSV exports in one upload
+  checked and confirmed on the private origin, and the live dashboard's multi-file picker, one-time
+  device code, persistent device session and revocation exercised on a phone profile.
+
+Changed:
+- The Oct, Nov and Dec 2026 monthly rows imported from the sheet as it now stands (`3` rows added,
+  `62` already recorded, `5` skipped; the weekly block was already recorded through 11/10/26); the
+  live monthly view states 11 of 12 months.
+- `README.md` navigation list and **Monthly review** section; `ARCHITECTURE.md` §8.1 records the
+  supersede, the review and the private origin's device cookie; `TASKS.md` B-11/B-12 narrowed, O-07
+  partly closed, §11 opened for this change; register re-embedded at v0.19.0.
+
+Verified: private `npm test` **87 PASS, 0 failures** (new assertions in `history`, `monthly`,
+`private`, `m3`, `pg`, `hosted`); public `npm test` PASS; Edge Function `pf` redeployed and live
+`/api/state` carrying `monthlyReview` with twelve months, eleven stated, one unstated, a chain-break
+gap and one revoked device authorisation created and revoked by the mobile verification. **No month
+total, balance, counterparty name or statement figure appears in this file** — `AGENTS.md` §3 rule 1.
+
 ## v0.18.0 · 2026-12-30 · Monthly performance: one line per month, and the newest month is the baseline
 
 The owner asked to see how each month actually went — money in, money out, what was saved, what was

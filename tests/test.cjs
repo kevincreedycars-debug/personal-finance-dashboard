@@ -38,7 +38,7 @@ assert.equal(await p.evaluate(()=>document.querySelector('#app').hidden),true)
 assert.equal(await p.locator('#signout').textContent(),'Sign out')
 assert.equal(await p.locator('#signout-all').textContent(),'Sign out everywhere')
 assert.deepEqual(await p.locator('.nav a').evaluateAll(list=>list.map(a=>a.textContent)),
- ['Overview','Budget','Transactions','Accounts','Net Worth','Monthly','Subscriptions','Financial Documents','Income & Payslips','Upload Statements','Business Finances','Devices'])
+ ['Overview','Budget','Transactions','Accounts','Net Worth','Monthly','Monthly review','Subscriptions','Financial Documents','Income & Payslips','Upload Statements','Business Finances','Devices'])
 assert.equal(await p.locator('#upload-live h2').textContent(),'Upload latest statements')
 assert.equal(await p.locator('#cloud-upload').textContent(),'Upload latest statements')
 // v0.14.0 sections exist and are empty while signed out: nothing is listed without a live session.
@@ -56,6 +56,15 @@ assert.match(await p.locator('#monthly-live').innerText(),/baseline/i)
  assert.match(cloud,/state\.monthly/,'the page reads the monthly model the function computed, never its own')
  assert.match(cloud,/unreconciled/,'a difference between the sheet and the bank is named')
  assert.match(cloud,/incomeExceptional/,'regular income is kept apart from a one-off receipt')
+// v0.19.0 monthly review: why a month moved — the reconciliation, drawn from the function's own review,
+// and the revised figures the sheet's audited supersede keeps (original value, actor, moment, reason).
+ assert.equal(await p.locator('#review-live h2').textContent(),'Monthly review · what moved net worth')
+ assert.match(await p.locator('#review-live').innerText(),/never assumed to be discretionary spending/)
+ assert.match(cloud,/function renderMonthlyReview\(\)/,'the review section is drawn from the function’s own review')
+ assert.match(cloud,/state\.monthlyReview/,'the page reads the review the function computed, never its own')
+ assert.match(cloud,/narrative/,'the plain-English account comes from the engine, not from the page')
+ assert.match(cloud,/revisions/,'revised figures on the sheet are listed with who revised them and why')
+ assert.match(cloud,/card payment/,'a payment to a registered card is told apart from spending')
 }
 assert.equal(await p.locator('#mailbox-scan').textContent(),'Scan now')
 // v0.16.0 Inbox connections: one button per mailbox provider, the n8n authorisation screen reached

@@ -128,9 +128,10 @@ function showError(error){
 function endSession(message){
  session=null;state=null;upload=null;devices=null;deviceCode=null
  store.clear()
- for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code'])clear($(id))
+ for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','review-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code'])clear($(id))
  docList=null
  monthPick=null
+ reviewPick=null
  for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open','si-code']){const n=$(id);if(n)n.value=''}
  for(const id of ['inbox-status','device-status','si-device']){const n=$(id);if(n)n.textContent=''}
  $('cloud-confirm').disabled=true
@@ -244,6 +245,7 @@ function render(){
  renderWorth()
  renderSubs()
  renderMonthly()
+ renderMonthlyReview()
  renderDocuments()
  renderCoverage()
  renderMailboxes()
@@ -477,6 +479,13 @@ function renderWorth(){
   kv(wrap,'Latest components','current '+money(last.current)+' · savings '+money(last.savings)+' · mortgage '+money(last.mortgage)+' · credit cards '+money(last.credit_cards))
   if(w.residualWeeks)para(wrap,w.residualWeeks+' week(s) carry a residual of '+money(w.residualPennies)+' between the sheet’s Net Worth and cash less debt — kept as the sheet states it, never corrected.','hint')
  }
+ if((hist.revisions||[]).length){
+  body.append(make('h3','','Revised figures on your sheet'))
+  para(body,'A later reading of the same sheet can state a different figure for a month or week already recorded. The earlier reading is kept, never overwritten, and each revision is recorded with who made it, when and why.','hint')
+  table(body,['Month or week','Was','Now','Recorded','By','Why'],
+   hist.revisions.map(v=>[v.label+' · '+v.cadence,money(v.priorNetWorth),money(v.newNetWorth),
+    String(v.at).slice(0,10),v.actor,v.reason]))
+ }
  para(body,'Historical figures are the spreadsheet’s own stated figures. They are not added to, or recalculated into, the current reconciled figures above.','hint')
 }
 function renderSubs(){
@@ -704,6 +713,87 @@ function renderMonthly(){
    r.stated?(r.stated.unreconciled===0?'agrees':money(Math.abs(r.stated.unreconciled))):'—',
    r.coverage.days+'/'+r.coverage.of]))
  para(body,'Money in and money out leave out transfers, as everywhere else. A payment to a card you also hold counts as money out until that exact description is categorised Transfer, so a card repayment is not told apart here. Your net-worth sheet is quoted as it states it and is never recalculated into these figures.','hint')
+}
+// Monthly review (v0.19.0): why a month moved. Every figure and sentence comes from the function's
+// own review of the owner's rows: money in and out against the month before, what repeats, the
+// largest payments, payments to cards registered here, one-offs, rows marked Transfer, what the
+// current account alone cannot explain, and the missing data behind any gap. A fall is never read as
+// discretionary spending, and nothing missing is estimated.
+let reviewPick=null
+function renderMonthlyReview(){
+ const body=clear($('review-body')),rv=state&&state.monthlyReview
+ if(!rv||!rv.months||!rv.months.length){para(body,'No statement has been imported yet, so there is no month to review.','hint');return}
+ const rows=rv.months.slice().reverse()
+ if(!reviewPick||!rows.some(r=>r.month===reviewPick))reviewPick=rv.default||rows[0].month
+ const pick=make('select');pick.id='review-pick';pick.setAttribute('aria-label','Month to review')
+ for(const r of rows){
+  const o=make('option');o.value=r.month
+  o.textContent=r.label+(r.month===rv.default?' · latest complete month':'')+(r.stated?'':' · not stated')
+  if(r.month===reviewPick)o.selected=true
+  pick.append(o)
+ }
+ row(body,'Review a month',pick)
+ const detail=make('div');detail.id='review-detail';body.append(detail)
+ renderReviewNote(rv)
+ pick.addEventListener('change',()=>{reviewPick=pick.value;renderReviewNote(rv)})
+ if((rv.notes||[]).length){
+  const box=make('div');box.id='review-notes';body.append(box)
+  box.append(make('h3','','Missing from the picture'))
+  for(const n of rv.notes)para(box,'· '+n,'hint')
+ }
+ para(body,'Every figure is from your own imported rows. A payment is named as a card payment only when its description matches a card account registered in Accounts; no row is re-categorised here, no fall is treated as spending, and nothing missing is estimated.','hint')
+}
+function renderReviewNote(rv){
+ const box=clear($('review-detail')),r=rv.months.find(x=>x.month===reviewPick)||rv.months[rv.months.length-1]
+ if(!r)return
+ const grid=make('div','tiles');box.append(grid)
+ tile(grid,'Sheet states · '+r.label,r.stated?signed(r.stated.change):'not stated',
+  r.stated?money(r.stated.opening)+' → '+money(r.stated.closing)+' · '+r.stated.asOf:'your sheet carries no figure for this month')
+ tile(grid,'Current account net · '+r.label,signed(r.bank.net),money(r.bank.income)+' in · '+money(r.bank.spend)+' out')
+ tile(grid,'Unexplained by this account',r.unexplained===null?'—':money(Math.abs(r.unexplained)),
+  r.unexplained===null?'no stated month to compare it with':(r.unexplained===0?'the sheet and this account agree':
+   'the sheet shows '+(r.unexplained<0?'less':'more')+' movement than the current account did'))
+ tile(grid,'Money out without card payments',money(r.spend.withoutCards),
+  'of '+money(r.spend.total)+' out · card payments '+money(r.spend.cardTotal))
+ para(box,r.narrative)
+ if((r.missing||[]).length){
+  box.append(make('h3','','Missing or unexplained for '+r.label))
+  for(const m of r.missing)para(box,'· '+m,'hint')
+ }
+ if(r.income.sources.length){
+  box.append(make('h3','','Money in'))
+  table(box,['Description','This month','Month before','Change','Counted as'],
+   r.income.sources.map(s=>[s.description,money(s.amount),s.prior?money(s.prior):'—',signed(s.change),
+    s.recurring?'regular income':'seen in '+s.months+' month(s) of the window']))
+ }
+ if(r.largest.length){
+  box.append(make('h3','','Largest payments'))
+  table(box,['Description','Amount','Month before','Change','Counted as'],
+   r.largest.map(t=>[t.description,money(t.amount),t.prior?money(t.prior):'—',signed(t.change),
+    t.recurring?'committed payment':t.card?'payment to '+t.card:'other spending']))
+ }
+ if(r.spend.cards.length){
+  box.append(make('h3','','Payments to cards registered here'))
+  table(box,['Card','This month','Month before','Change','Payments'],
+   r.spend.cards.map(c=>[c.card+' · '+c.key,money(c.amount),c.prior?money(c.prior):'—',signed(c.change),
+    c.payments.map(p=>p.description+' '+money(p.amount)).join('; ')]))
+  para(box,'A card payment settles spending the card has already made; the card’s own rows are not in this ledger until its statement is imported, so a month with a smaller card payment is not a month of smaller spending. Each row is still counted as money out until its description is categorised Transfer.','hint')
+ }
+ if(r.recurring.length){
+  box.append(make('h3','','Committed payments this month'))
+  table(box,['Description','Amount','Month before','Change'],
+   r.recurring.map(c=>[c.description,money(c.amount),c.prior?money(c.prior):'—',signed(c.change)]))
+ }
+ if(r.oneOffSpend.length||r.oneOffIncome.length){
+  box.append(make('h3','','Seen in no other month of the window'))
+  table(box,['Description','Amount','Direction','Note'],
+   r.oneOffSpend.map(t=>[t.description,money(t.amount),'paid out','one-off in this window — not the same as exceptional or avoidable'])
+    .concat(r.oneOffIncome.map(t=>[t.description,money(t.amount),'received','one-off in this window'])))
+ }
+ if(r.transfers.length){
+  box.append(make('h3','','Rows categorised Transfer'))
+  table(box,['Description','Amount','Rows'],r.transfers.map(t=>[t.description,money(t.amount),String(t.count)]))
+ }
 }
 function renderCoverage(){
  const body=clear($('coverage-body')),s=state
