@@ -92,7 +92,7 @@ function deviceName(){
  const phone=/Android|iPhone|iPad|Mobile/i.test(ua)||/Android|iOS/i.test(plat)
  const os=/Android/i.test(ua+plat)?'Android':/iPhone|iPad|iOS/i.test(ua+plat)?'iPhone / iPad':/Windows/i.test(ua+plat)?'Windows':/Mac/i.test(ua+plat)?'Mac':/CrOS/i.test(ua)?'Chromebook':'this device'
  const browser=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser'
- return (phone?'Phone':'Computer')+' · '+os+' · '+browser
+ return (phone?'Phone':'Computer')+' - '+os+' - '+browser
 }
 // WebAuthn bytes travel as base64url in the JSON both ways, never as anything a browser would echo.
 const b64u=buf=>{const bytes=new Uint8Array(buf);let text='';for(const b of bytes)text+=String.fromCharCode(b);return btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
