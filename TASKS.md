@@ -295,3 +295,25 @@ Findings:
 | F-52 | Every live row is category `Review` and no budget line is set, so category totals and budget-versus-actual are empty; the committed-versus-variable split still works because `recurringSpend` reads descriptions, not categories, but a card repayment inside the bank ledger is counted as money out | Recorded as B-13; the monthly view says a card repayment counts as spend until its description is categorised Transfer, and the budget gap names the missing budget lines |
 | F-53 | `engine/monthly.mjs`, `tests/monthly.test.cjs`, `tests/device.test.cjs` and both `0009_device_authorisation.sql` files were invisible to Git because the private `.gitignore` is deny-by-default | Five `!` lines added to that `.gitignore`; `git status` now lists all five as new files to commit |
 | F-54 | `device_code` had to be added to `db/mirror.mjs` `TABLES` or the PostgreSQL mirror would have omitted the table | Added in the same change; the pg suite pins the table list |
+
+## 12. Owner-directed work of 2026-12-30 · passwordless sign-in (v0.20.0)
+
+Owner instruction (urgent): **remove the dashboard password requirement** — delete the username and
+password screen and its login friction, use passwordless access such as a passkey with a one-time
+setup that does not need the existing password, keep the financial database private, add no other
+password and no email-verification workflow, preserve every record and every feature, publish at
+once and verify from desktop and mobile, and spend no further development time on authentication.
+Criteria and as-built record: `CHANGELOG.md` v0.20.0, `ARCHITECTURE.md` §8.2.
+
+| ID | Task | Status |
+| --- | --- | --- |
+| O-17 | Passkey sign-in and one-time setup without the existing password (`0011_passkey.sql` both dialects, `db/passkey.mjs`, `server/hosted-passkey.mjs`, `tools/passkey-setup.cjs`, `hosted/edge/index.ts`) | DONE — WebAuthn verification in `node:crypto` only; setup code single use, ten minutes, five attempts, hashed; sign-in challenge single use, five minutes; only the public key stored; credential bound to the dashboard's own origin and host; no new origin, no key in `docs/` |
+| O-18 | Password screen removed from the published page (`docs/index.html`, `docs/assets/cloud.js`) | DONE — gate offers **Sign in with a passkey**, **Set up a passkey** (setup code) and the existing device code; no username field, no password field, no `signin-form`; the page calls neither `/api/session` nor `/api/password`; **Devices** gains Passkeys (set up in one press on a signed-in device, list, remove) |
+| O-19 | Publish and verify access from desktop and mobile | DONE — private suites green (new `tests/passkey.test.cjs`), public `npm test` exit 0, Edge Function `pf` redeployed and probed, live browser enrolment and passkey sign-in verified on desktop Chromium and Pixel Android emulation, GitHub Pages serving v0.20.0 (`HANDOVER.md` §0.8 of the private repository) |
+
+Findings:
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-59 | A setup code typed while another live code exists must not be reported as merely "incorrect" once its five attempts are spent | `db/passkey.mjs` `setupRow()` checks a matching locked row before counting a fresh attempt: `reason: 'attempts'` with its own sentence; `tests/passkey.test.cjs` pins it |
+| F-60 | The session label is normalised by `deviceLabel()`, which strips non-ASCII characters, so a `·` separator would have left double spaces | The passkey session is labelled `Passkey: <device>` in ASCII; `tests/passkey.test.cjs` asserts the exact label |

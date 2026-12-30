@@ -3,6 +3,55 @@
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
 
+## v0.20.0 · 2026-12-30 · Passwordless sign-in: the password screen is gone, a passkey replaces it
+
+Owner instruction (urgent): remove the dashboard's username-and-password screen and the login friction
+around it; use passwordless access such as a passkey, set up once **without** the existing password;
+keep the financial database private; introduce no further password and no email-verification workflow;
+preserve every record and every feature. Done on the same one-origin boundary — no new origin, no key
+and no credential in `docs/`.
+
+Added:
+- **Passkeys (WebAuthn) on the published dashboard.** Private `db/passkey.mjs` verifies the
+  authenticator's answer itself (CBOR, COSE key → JWK, ES256 / EdDSA / RS256 signatures, `node:crypto`
+  only): registration is bound to the setup challenge, the page's origin and its host; sign-in is a
+  signature over the authenticator's own data and the digest of the client data; a counter that goes
+  backwards is refused. Only the **public** key is stored, so the database cannot be used to sign in.
+  Migration `0011_passkey.sql` in both dialects adds `passkey`, `passkey_setup` (one-time setup code:
+  hashed, ten minutes, five attempts, single use) and `passkey_login` (one-time sign-in challenge,
+  five minutes), with row level security on, anon/authenticated revoked and no row ever deleted;
+  `db/mirror.mjs` carries all three. `server/hosted-passkey.mjs` holds seven POST routes mounted
+  beside the existing auth routes: `/api/passkey/setup-code`, `/setup`, `/enrol`, `/begin`, `/signin`,
+  `/list`, `/revoke`. `tools/passkey-setup.cjs` (private) prints a one-time setup code from the
+  owner's own PC through the credential runner.
+- **One-time setup that needs no password.** A new device is enrolled with that setup code: the
+  device makes its passkey (fingerprint, face, screen lock or password manager) and is signed in at
+  once. A device that is already signed in adds a passkey in one press — **Devices → Set up a passkey
+  on this device** — because the function issues the setup code to that session and nothing is typed.
+
+Changed:
+- **The sign-in gate has no username field, no password field and no Sign in submit.** It offers
+  **Sign in with a passkey**, the one-time **Set up a passkey** code form and the existing one-time
+  device-code form. `docs/assets/cloud.js` no longer calls `/api/session` or `/api/password` and
+  sends no username or password; a passkey sign-in mints the ordinary hosted session (7 days idle,
+  30 days at most) labelled `Passkey: …`, kept in `localStorage['pf-live-session-v1']` (token and CSRF
+  token only). The **Devices** section lists every passkey with when it was added and last used and
+  one press to remove it; a removed passkey is refused at its very next sign-in.
+- The private origin's own password/code sign-in and the function's `/api/session` grant stay exactly
+  as they were for the function's own pages and the private workspace — the published dashboard no
+  longer exposes either.
+
+Unchanged: every figure, account, statement, budget line, history row and section; the one
+`connect-src` origin; `Authorization: Bearer` plus `x-pf-csrf` on every write; no key, token or
+credential in `docs/`; no financial row in browser storage.
+
+Verified: private `npm test` green including new `tests/passkey.test.cjs` (a software P-256
+authenticator proves the genuine answer passes and every altered one fails, the store rules, and the
+routes over a real PostgreSQL in process); public `npm test` exit 0 with the new gate assertions
+(no password input, no username input, no `signin-form`, passkey routes on the one origin); Edge
+Function `pf` redeployed and probed live; live browser enrolment and sign-in on desktop Chromium and
+Pixel Android emulation; GitHub Pages serving v0.20.0 (details in `HANDOVER.md`).
+
 ## v0.19.0 · 2026-12-30 · Revised net-worth figures, the monthly review and Android Chrome verified
 
 The owner supplied an updated net-worth sheet (Sep–Dec 2026), asked for a month-by-month reconciliation

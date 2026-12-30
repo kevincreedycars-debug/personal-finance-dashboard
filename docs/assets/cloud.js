@@ -1,14 +1,17 @@
 // cloud.js — the owner's live dashboard on GitHub Pages: the front end for the private Supabase Edge
 // Function at API. Every financial record lives in the owner's Supabase database and is reached only
-// through that function. Sign-in posts the staging username and password to /api/session; Supabase
-// Auth decides, and the function returns a session token this page keeps in localStorage under KEY
-// so the owner stays signed in between visits. A device can instead be authorised once (owner
-// instruction 2026-12-30): a signed-in device shows a one-time eight-character code, the new device
-// types it into /api/device/enrol and is given its own long-lived device authorisation, so that
-// device is never asked to sign in again. The token travels as `Authorization: Bearer …` (a cookie
-// set by the function's origin would be a third-party cookie in this page's fetches), and every
-// write carries the session's CSRF header. Nothing read from the owner's statements is stored in
-// this browser: rows, balances and reports are fetched into the tab's memory, drawn, and dropped on
+// through that function. Sign-in is a passkey (owner instruction 2026-12-30, v0.20.0): there is no
+// username or password screen. The page asks the function for a one-time challenge (/api/passkey/
+// begin), the device's own authenticator signs it, and /api/passkey/signin answers with a session
+// token this page keeps in localStorage under KEY so the owner stays signed in between visits. A
+// new device is set up once with a one-time setup code from tools/passkey-setup.cjs on the owner's
+// PC (or issued here on a device that is already signed in): the device then makes its own passkey
+// and never types a password. A device can instead be authorised once: a signed-in device shows a
+// one-time eight-character code, the new device types it into /api/device/enrol and is given its own
+// long-lived device authorisation. The token travels as `Authorization: Bearer …` (a cookie set by
+// the function's origin would be a third-party cookie in this page's fetches), and every write
+// carries the session's CSRF header. Nothing read from the owner's statements is stored in this
+// browser: rows, balances and reports are fetched into the tab's memory, drawn, and dropped on
 // sign-out or reload. The page is served under `connect-src` limited to that one origin.
 (()=>{
 'use strict'
@@ -81,7 +84,7 @@ function lineChart(parent,{label,points,values}){
  parent.append(wrap)
  return wrap
 }
-let session=null,state=null,period=0,upload=null,docList=null,devices=null,deviceCode=null
+let session=null,state=null,period=0,upload=null,docList=null,devices=null,deviceCode=null,passkeys=null
 // The name this device gives itself when it is authorised, so the owner can tell the devices apart in
 // the Devices list. Read from what the browser already reports; nothing about the owner is derived.
 function deviceName(){
@@ -90,6 +93,22 @@ function deviceName(){
  const os=/Android/i.test(ua+plat)?'Android':/iPhone|iPad|iOS/i.test(ua+plat)?'iPhone / iPad':/Windows/i.test(ua+plat)?'Windows':/Mac/i.test(ua+plat)?'Mac':/CrOS/i.test(ua)?'Chromebook':'this device'
  const browser=/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Firefox\//.test(ua)?'Firefox':/Safari\//.test(ua)?'Safari':'Browser'
  return (phone?'Phone':'Computer')+' · '+os+' · '+browser
+}
+// WebAuthn bytes travel as base64url in the JSON both ways, never as anything a browser would echo.
+const b64u=buf=>{const bytes=new Uint8Array(buf);let text='';for(const b of bytes)text+=String.fromCharCode(b);return btoa(text).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+const unb64u=text=>{const s=String(text||'').replace(/-/g,'+').replace(/_/g,'/');const bin=atob(s+'='.repeat((4-s.length%4)%4));const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out}
+// A passkey needs WebAuthn on a secure page; a browser without it is told plainly, and the
+// device-code path still works there.
+const passkeyReady=()=>Boolean(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create&&navigator.credentials.get)
+const NO_PASSKEY='This browser cannot make or use a passkey. Open the dashboard in Chrome, Edge, Safari or Firefox on a device with a screen lock, or authorise this device with a one-time code.'
+// The browser's own refusals (dismissed prompt, a passkey already saved here) in words.
+async function askCredential(work,refusal){
+ try{return await work()}catch(error){
+  const name=error&&error.name
+  if(name==='NotAllowedError'||name==='AbortError')throw Error(refusal)
+  if(name==='InvalidStateError')throw Error('This device already holds a passkey for the dashboard — press Sign in with a passkey instead.')
+  throw Error(error&&error.message?error.message:'The passkey could not be used')
+ }
 }
 const store={
  read(){
@@ -115,7 +134,7 @@ async function call(path,{method='GET',body,auth=true}={}){
  const data=await res.json().catch(()=>null)
  if(res.status===401&&auth){endSession(session&&session.kind==='device'
   ?'This device is no longer authorised — on a device that is still signed in press Authorise a new device, then type the code here.'
-  :'Your session has ended — sign in again.');throw Error('Session ended')}
+  :'Your session has ended — press Sign in with a passkey.');throw Error('Session ended')}
  if(!res.ok)throw Error((data&&data.error)||('Request failed ('+res.status+')'))
  return data
 }
@@ -126,27 +145,69 @@ function showError(error){
 }
 
 function endSession(message){
- session=null;state=null;upload=null;devices=null;deviceCode=null
+ session=null;state=null;upload=null;devices=null;deviceCode=null;passkeys=null
  store.clear()
- for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','review-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code'])clear($(id))
+ for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','review-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code','passkey-body'])clear($(id))
  docList=null
  monthPick=null
  reviewPick=null
- for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open','si-code']){const n=$(id);if(n)n.value=''}
- for(const id of ['inbox-status','device-status','si-device']){const n=$(id);if(n)n.textContent=''}
+ for(const id of ['cloud-status','live-status','inbox-status','tx-search','bal-pounds','acct-key','acct-name','acct-open','si-code','si-setup']){const n=$(id);if(n)n.value=''}
+ for(const id of ['inbox-status','device-status','si-device','si-setup-status','passkey-status']){const n=$(id);if(n)n.textContent=''}
  $('cloud-confirm').disabled=true
  $('app').hidden=true;$('signin').hidden=false
  $('si-status').textContent=message||''
 }
-async function signIn(username,password){
- $('si-status').textContent='Signing in…'
- const out=await call('/api/session',{method:'POST',auth:false,body:{username,password}})
+// A session the function has just minted: kept in localStorage under KEY (token and CSRF token only)
+// and opened straight into the dashboard.
+function applySession(out){
  if(!out||!out.token||!out.csrfToken)throw Error('The sign-in response carried no session')
- session={token:out.token,csrfToken:out.csrfToken,username,kind:'session'}
+ session={token:out.token,csrfToken:out.csrfToken,kind:'passkey',label:out.label||'Passkey'}
  store.write(session)
- $('si-pass').value=''
  $('si-status').textContent=''
- await openApp()
+ return openApp()
+}
+// Sign in with this device's passkey: the function hands over a one-time challenge, the device's own
+// authenticator signs it, and the function answers with the session token. No password is sent,
+// asked for or stored anywhere in this path.
+async function passkeySignIn(){
+ if(!passkeyReady())throw Error(NO_PASSKEY)
+ $('si-status').textContent='Waiting for your passkey…'
+ const begin=await call('/api/passkey/begin',{method:'POST',auth:false,body:{}})
+ const cred=await askCredential(()=>navigator.credentials.get({publicKey:{challenge:unb64u(begin.challenge),rpId:begin.rpId,
+  timeout:120000,userVerification:'preferred',allowCredentials:(begin.allow||[]).map(id=>({type:'public-key',id:unb64u(id)}))}}),
+  'The passkey prompt was dismissed — press Sign in with a passkey again.')
+ const r=cred.response
+ const out=await call('/api/passkey/signin',{method:'POST',auth:false,body:{id:begin.id,response:{id:cred.id,rawId:b64u(cred.rawId),
+  type:cred.type,clientDataJSON:b64u(r.clientDataJSON),authenticatorData:b64u(r.authenticatorData),signature:b64u(r.signature),
+  userHandle:r.userHandle?b64u(r.userHandle):null}}})
+ await applySession(out)
+}
+// Set up a passkey on this device. The code is the one-time setup code printed by
+// tools/passkey-setup.cjs (or issued to this session when the device is already signed in): it
+// proves the owner once, the device makes the passkey in its own key store, and the function keeps
+// only its public key. Signed out, the answer carries this device's new session; signed in (`stay`),
+// the session is kept as it is and the list is refreshed.
+async function passkeySetup(raw,{stay=false}={}){
+ const line=stay?$('passkey-status'):$('si-setup-status')
+ if(!passkeyReady())throw Error(NO_PASSKEY)
+ const code=String(raw||'').toUpperCase().replace(/[^A-Z0-9]/g,'')
+ if(code.length!==8){line.textContent='The setup code is eight letters and digits — run tools\\passkey-setup.cjs on your PC for one.';return}
+ line.textContent='Preparing this device…'
+ const setup=await call('/api/passkey/setup',{method:'POST',auth:false,body:{code}})
+ const cred=await askCredential(()=>navigator.credentials.create({publicKey:{challenge:unb64u(setup.challenge),
+  rp:{id:setup.rpId,name:setup.rpName},user:{id:unb64u(setup.user.id),name:setup.user.name,displayName:setup.user.displayName},
+  pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-8},{type:'public-key',alg:-257}],timeout:120000,
+  attestation:'none',authenticatorSelection:{residentKey:'preferred',userVerification:'preferred'},
+  excludeCredentials:(setup.exclude||[]).map(id=>({type:'public-key',id:unb64u(id)}))}}),
+  'The passkey was not created — press the button again and confirm it on your device.')
+ const r=cred.response
+ const transports=typeof r.getTransports==='function'?r.getTransports():[]
+ const out=await call('/api/passkey/enrol',{method:'POST',auth:stay,body:{code,label:deviceName(),transports,
+  response:{id:cred.id,rawId:b64u(cred.rawId),type:cred.type,clientDataJSON:b64u(r.clientDataJSON),attestationObject:b64u(r.attestationObject)}}})
+ $('si-setup').value='';line.textContent=''
+ if(out&&out.token){await applySession(out);return out}
+ await loadPasskeys()
+ return out
 }
 // Authorise this device once with the eight-character code shown on a device that is already signed
 // in. The code is the whole proof — this call carries no password — and the answer is this device's
@@ -169,12 +230,13 @@ async function signOut(path){
  endSession('Signed out.')
 }
 async function openApp(){
- $('who').textContent=session.kind==='device'?(session.label||'this device'):(session.username||'finance-admin')
+ $('who').textContent=session.label||session.username||'finance-admin'
  $('signin').hidden=true;$('app').hidden=false
  await refresh()
- // The device list is a convenience: a function that predates device authorisation answers 404 and
+ // The device and passkey lists are a convenience: a function that predates them answers 404 and
  // the dashboard works exactly as before.
  try{await loadDevices()}catch(error){$('device-status').textContent=error&&error.message&&error.message!=='Not found'?error.message:''}
+ try{await loadPasskeys()}catch(error){$('passkey-status').textContent=error&&error.message&&error.message!=='Not found'?error.message:''}
 }
 // Devices: the one-time code is generated here, on a device that is already signed in, and typed on
 // the device being authorised. The code is shown once and never stored by the page.
@@ -187,7 +249,7 @@ const day=v=>v?String(v).slice(0,10):'—'
 function renderDevices(){
  const body=clear($('device-body')),list=devices?devices.list:[]
  if(!list.length){
-  para(body,'No device has been authorised yet. Press Authorise a new device above, then type the code it shows on the device you want to stay signed in. This browser keeps signing in with the password until you authorise it.','hint')
+  para(body,'No device has been authorised yet. Press Authorise a new device above, then type the code it shows on the device you want to stay signed in. This browser keeps signing in with its passkey until you authorise it.','hint')
   return
  }
  table(body,['Device','Authorised','Last used','Valid until','Status',''],list.map(d=>{
@@ -220,6 +282,43 @@ async function revokeDeviceRow(device){
  $('device-status').textContent=out&&out.revoked
   ?(device.label||'That device')+' is revoked — its next request is refused.'
   :'That device was already revoked or is not yours.'
+}
+// Passkeys: the owner's own list. "Set up a passkey on this device" makes one right here in a
+// single press — this device is already signed in, so the function hands the one-time setup code to
+// this session and nothing is typed. A passkey removed here is refused at its very next sign-in.
+async function loadPasskeys(){
+ const out=await call('/api/passkey/list',{method:'POST',body:{}})
+ passkeys=out.passkeys||[]
+ renderPasskeys()
+}
+function renderPasskeys(){
+ const body=clear($('passkey-body')),list=passkeys||[]
+ if(!list.length){
+  para(body,'No passkey has been registered yet. Press Set up a passkey on this device above: the passkey is made here and kept in this device\'s own key store; the dashboard stores only its public key.','hint')
+  return
+ }
+ table(body,['Passkey','Added','Last used','Status',''],list.map(p=>{
+  const live=p.live&&!p.revokedAt
+  const status=live?tag('','LIVE'):tag('no','REMOVED')
+  const button=live?(()=>{const b=make('button','','Remove');b.type='button';b.addEventListener('click',()=>revokePasskeyRow(p).catch(showError));return b})():'—'
+  return [p.label,day(p.createdAt),day(p.lastUsedAt),status,button]
+ }))
+ para(body,'This dashboard keeps only each passkey\'s public key, so nothing stored there can be used to sign in. Removing a passkey refuses it at its next sign-in; the row stays here as the record.','hint')
+}
+async function addPasskey(){
+ if(!passkeyReady())throw Error(NO_PASSKEY)
+ $('passkey-status').textContent='Preparing a one-time setup code for this device…'
+ const issued=await call('/api/passkey/setup-code',{method:'POST',body:{label:deviceName()}})
+ await passkeySetup(issued.code,{stay:true})
+ $('passkey-status').textContent='Passkey created on this device — next time just press Sign in with a passkey.'
+}
+async function revokePasskeyRow(passkey){
+ $('passkey-status').textContent='Removing '+(passkey.label||'passkey')+'…'
+ const out=await call('/api/passkey/revoke',{method:'POST',body:{passkeyId:passkey.id}})
+ await loadPasskeys()
+ $('passkey-status').textContent=out&&out.revoked
+  ?(passkey.label||'That passkey')+' is removed — it cannot sign in again.'
+  :'That passkey was already removed.'
 }
 async function refresh(){
  state=await call('/api/state?period='+period)
@@ -916,13 +1015,18 @@ function renderBusiness(){
  tile(grid,'Business accounting','Not built','a future milestone — no business transaction is counted anywhere yet')
 }
 function init(){
- const form=$('signin-form')
- if(!form)return
- form.addEventListener('submit',event=>{
+ if(!$('si-passkey'))return
+ // Passwordless sign-in (v0.20.0): a passkey is the only credential asked for at the gate. There is
+ // no username field and no password field on this page any more, and none is sent by it.
+ $('si-passkey').addEventListener('click',()=>{
+  $('si-status').textContent=''
+  passkeySignIn().catch(error=>{$('si-status').textContent=error&&error.message?error.message:'The passkey did not sign in'})
+ })
+ if($('setup-form'))$('setup-form').addEventListener('submit',event=>{
   event.preventDefault()
-  const username=$('si-user').value.trim(),password=$('si-pass').value
-  if(!username||!password){$('si-status').textContent='Enter your username and password';return}
-  signIn(username,password).catch(error=>{$('si-status').textContent=error.message})
+  const code=$('si-setup').value
+  if(!code.trim()){$('si-setup-status').textContent='Type the setup code printed by tools\\passkey-setup.cjs on your PC.';return}
+  passkeySetup(code).catch(error=>{$('si-setup-status').textContent=error&&error.message?error.message:'That passkey could not be set up'})
  })
  $('signout').addEventListener('click',()=>{signOut('/api/logout').catch(showError)})
  if($('device-form'))$('device-form').addEventListener('submit',event=>{
@@ -931,6 +1035,8 @@ function init(){
   if(!code.trim()){$('si-device').textContent='Type the eight-character code shown in Devices on your signed-in device.';return}
   enrolDevice(code).catch(error=>{$('si-device').textContent=error&&error.message?error.message:'That device could not be authorised'})
  })
+ $('passkey-new').addEventListener('click',()=>{addPasskey().catch(error=>{$('passkey-status').textContent=error&&error.message?error.message:'That passkey could not be set up'})})
+ $('passkey-refresh').addEventListener('click',()=>{loadPasskeys().then(()=>{$('passkey-status').textContent='Passkey list refreshed.'}).catch(showError)})
  $('device-new').addEventListener('click',()=>{issueDeviceCode().catch(showError)})
  $('device-refresh').addEventListener('click',()=>{loadDevices().then(()=>{$('device-status').textContent='Device list refreshed.'}).catch(showError)})
  $('signout-all').addEventListener('click',()=>{signOut('/api/logout/all').catch(showError)})
@@ -952,7 +1058,7 @@ function init(){
   // tried once; the page fetches nothing until it is asked and the function answers only to a live
   // session. An authorised device therefore opens straight back into the dashboard.
   session=saved
-  $('who').textContent=saved.kind==='device'?(saved.label||'this device'):(saved.username||'finance-admin')
+  $('who').textContent=saved.label||saved.username||'finance-admin'
   openApp().catch(error=>{if(error&&error.message!=='Session ended')$('si-status').textContent=error.message})
  }
 }
