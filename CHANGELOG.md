@@ -53,8 +53,12 @@ Verified:
   (only `user` is mapped now); `User` with the owner's password → `200` with a session token and CSRF
   token; `/api/logout` with the CSRF header → `200`.
 - `npm test` (public) exits 0 with the restored-gate assertions; private `npm test` is green.
-- The published page is re-verified in a fresh desktop Chromium session and in a mobile viewport after
-  the push; the result is recorded in `HANDOVER.md`.
+- The published page (commit `89049b1`) was verified live afterwards in a fresh desktop Chromium
+  session and in a Pixel 7 viewport: the gate is the Username/Password/Sign in form only, a wrong
+  username and a wrong password each answer `Incorrect username or password` with nothing rendered and
+  nothing stored, `user` with the owner's password signs in, a reload keeps the session, **Devices**
+  offers no code form, **Sign out** clears the session token, zero page errors. Detail in `HANDOVER.md`.
+  The probe printed booleans and the page's own messages only — no password, token or figure.
 
 
 
