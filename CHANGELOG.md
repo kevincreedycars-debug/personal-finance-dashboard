@@ -2,6 +2,41 @@
 
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
+## v0.21.1 · 2026-12-31 · Dashboard password set at the owner's direction; B-14 cleared
+
+Owner instruction: set the dashboard password to the value the owner chose (at least ten characters, so
+the project's own policy accepts it), clear B-14, verify sign-in live on desktop and mobile, keep the
+session persistent, and never rotate the password during future updates.
+
+Changed:
+- The owner's Supabase Auth password was set to the value the owner specified, through the documented
+  admin update with the service role (`PUT /auth/v1/admin/users/{id}`, run from the credential runner;
+  Supabase Auth answered `200`). The username stays `user`; the project's `password_min_length = 10` was
+  **not** lowered and `disable_signup` stays `true`. The value is not written into this repository or the
+  private one — it is held by Supabase Auth and, for the operator, in the owner's encrypted credential
+  store only.
+- `TASKS.md` B-14 is **CLEARED 2026-12-31**: the password the owner asked for exists, the gate accepts it
+  and no policy changed.
+- `AGENTS.md` §3 gains **rule 11**: the dashboard password belongs to the owner and is never rotated as
+  part of a deployment, redeploy, migration, documentation edit or routine maintenance; it is set or
+  changed only on the owner's explicit instruction and never recorded in either repository.
+- Nothing else changed: no page file, no client code, no migration, no route, no boundary. Row level
+  security, the one `connect-src` origin, the bearer plus `x-pf-csrf` transport and the login rate limit
+  are as they were; the session is still `localStorage['pf-live-session-v1']`
+  (`{token, csrfToken, username, kind}`) and is still remembered between visits.
+
+Verified:
+- Live function, through the credential runner (statuses only printed): `user` with a wrong password →
+  `401 Incorrect username or password`; `finance-admin` with the owner's password → `401`;
+  `user` with the owner's password → `200` with a session token and CSRF token; `/api/logout` with the
+  CSRF header → `200`.
+- The published page, fresh Chromium, **desktop 1280×900 and a Pixel 7 viewport**: the gate is the one
+  Username/Password/Sign in form; a wrong password answers `Incorrect username or password` with `#app`
+  still hidden and nothing stored; `user` with the owner's password signs in (`Signed in as user`,
+  overview tiles drawn); a reload keeps the **same** session token with the gate hidden; the page fits
+  the viewport; **Sign out** clears `pf-live-session-v1`; zero page errors — desktop and mobile alike.
+- Public `npm test` exit 0; private `npm test` green.
+
 ## v0.21.0 · 2026-12-31 · Username-and-password sign-in restored; passkeys withdrawn from the page
 
 Owner instruction (urgent): the passkey process is rejected. Restore the simple username-and-password
