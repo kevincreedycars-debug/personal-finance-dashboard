@@ -2,6 +2,61 @@
 
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
+## v0.21.0 · 2026-12-31 · Username-and-password sign-in restored; passkeys withdrawn from the page
+
+Owner instruction (urgent): the passkey process is rejected. Restore the simple username-and-password
+login interface on the existing Supabase password grant, map the temporary username `user` to the
+existing authorised owner account, validate the credentials server-side, keep every credential out of
+the page and out of Git, remember the session on desktop and mobile, remove passkey setup, device codes
+and email verification from the normal login interface, keep the database access restrictions and the
+login rate limiting, and preserve every record and every feature. No statement, balance, row or rule
+changed; the engine, the ledger and the migrations are untouched.
+
+Changed:
+- **The gate is the form again.** `docs/index.html` `<article id=signin>` is one form, `#signin-form`:
+  `#si-user` (`autocomplete=username`), `#si-pass` (`type=password`, `autocomplete=current-password`) and
+  **Sign in**. `#si-passkey`, `#setup-form`, `#si-setup`, `#si-setup-go`, `#si-setup-status`,
+  `#device-form`, `#si-code`, `#si-code-go` and `#si-device` are gone, so the gate asks for no passkey,
+  no setup code, no device code and no emailed code.
+- **`docs/assets/cloud.js` posts the form to the existing grant.** `signIn(username, password)` posts
+  `{username, password}` to `/api/session` — v0.13.0's mechanism, unchanged on the server. The passkey,
+  setup-code and device-code paths, the WebAuthn helpers and the Passkeys block are removed from the
+  page. The session is written exactly as before: `{token, csrfToken, username, kind: 'password'}` under
+  `localStorage['pf-live-session-v1']`, so the session is remembered on desktop and mobile and the
+  password is never stored in the browser or in a file.
+- **Devices** keeps the record of every device authorisation with one press to revoke it; the page no
+  longer issues a code.
+- **Private repository:** `PF_OWNER_USERNAME` is set to `user` as a function secret and the code default
+  in `hosted/edge/index.ts` is `user` (it was `finance-admin`); `server/hosted-auth.mjs` relays Supabase
+  Auth's own 429 on the token endpoint as `429 Too many attempts — wait a minute and try again` instead
+  of reporting a wrong password. The function was redeployed. Database access restrictions are
+  unchanged: row level security on every table, `anon`/`authenticated` revoked, the service role only
+  inside the function; the wrong username is refused before any Auth call and Supabase Auth still
+  decides every password.
+- `tests/test.cjs` asserts the restored gate (two inputs and one button, both labels, `type=password`,
+  `autocomplete=current-password`), the absence of every passkey, setup-code and device-code element,
+  and that `cloud.js` posts `{username, password}` to `/api/session`, names only the one origin and
+  carries no key, token or credential literal.
+
+Password — **the requested temporary password cannot be set, and no policy was weakened:**
+- The project's own password policy refused the requested temporary password: Supabase Auth answered
+  `422 — Password should be at least 10 characters.` on the admin update. Reported, not worked around —
+  the project-wide minimum length was **not** lowered and no other password was substituted (the
+  requested one is deliberately not written into this file). The owner's existing password is unchanged
+  and is the password that works with the username `user`.
+- `TASKS.md` B-14 carries the owner's decision: keep the existing password, or name a replacement of at
+  least ten characters to set through the same admin update.
+
+Verified:
+- Live function, through the finance credential runner (statuses only printed): `user` with a wrong
+  password → `401 Incorrect username or password`; `finance-admin` with the owner's password → `401`
+  (only `user` is mapped now); `User` with the owner's password → `200` with a session token and CSRF
+  token; `/api/logout` with the CSRF header → `200`.
+- `npm test` (public) exits 0 with the restored-gate assertions; private `npm test` is green.
+- The published page is re-verified in a fresh desktop Chromium session and in a mobile viewport after
+  the push; the result is recorded in `HANDOVER.md`.
+
+
 
 ## v0.20.0 · 2026-12-30 · Passwordless sign-in: the password screen is gone, a passkey replaces it
 

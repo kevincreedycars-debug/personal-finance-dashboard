@@ -194,7 +194,7 @@ The owner's instruction of 2026-12-28 resolved B-07: keep GitHub Pages as the wh
 
 | Piece | As built |
 | --- | --- |
-| Sign-in route | `POST /api/session` with `{username, password}`. The staging username (`PF_OWNER_USERNAME`, default `finance-admin`) resolves to the one allowlisted address inside the function; Supabase Auth still decides the password. Wrong username and wrong password both answer `401 Incorrect username or password`, before any Auth call for a wrong username. `{email, password}` and `{email, code}` keep working for the function's own page. **From v0.20.0 the published dashboard signs in with a passkey instead (§8.2): the page posts nothing to this route and offers no username or password field; the grant stays for the function's own pages and the private workspace.** |
+| Sign-in route | `POST /api/session` with `{username, password}`. The staging username (`PF_OWNER_USERNAME`, default `user` since v0.21.0, `finance-admin` before) resolves to the one allowlisted address inside the function; Supabase Auth still decides the password. Wrong username and wrong password both answer `401 Incorrect username or password`, before any Auth call for a wrong username. `{email, password}` and `{email, code}` keep working for the function's own page. **The published dashboard signs in with this form again from v0.21.0 (§8.3); the passkey gate of v0.20.0 (§8.2) was withdrawn from the page at the owner's instruction.** |
 | Session | The same opaque `__Host-pf_session` token, returned in the JSON body as `token` as well as in the cookie, with `csrfToken`. The page presents it as `Authorization: Bearer <token>` on every request. Writes still need `x-pf-csrf`: a bearer token is not ambient, but requiring the header costs nothing and keeps one write rule for both transports. |
 | CORS | `Access-Control-Allow-Origin` is set to exactly `https://kevincreedycars-debug.github.io` (override `PF_PAGE_ORIGIN`), with `Vary: Origin`; `OPTIONS` answers `204` with `access-control-allow-methods: GET, POST, OPTIONS` and `access-control-allow-headers: authorization, content-type, x-pf-csrf`. No `Access-Control-Allow-Credentials`, no wildcard, no other origin is ever named. |
 | Page CSP | `default-src 'none'; style-src 'self'; script-src 'self'; connect-src https://ykqwbtfcvvnzfyrvctsc.supabase.co; form-action 'none'; base-uri 'none'` — one origin, the same one `tests/test.cjs` asserts verbatim. No Supabase key of any kind is in `docs/`. |
@@ -241,6 +241,23 @@ private key never leaves the owner's own device or password manager.
 | Page (`docs/index.html`, `docs/assets/cloud.js`) | `<article id=signin>` has **Sign in with a passkey** (`#si-passkey`), `#setup-form` (`#si-setup`, `#si-setup-go`), the existing `#device-form` and no username field, no password field and no `signin-form`. `#device-live` gains a **Passkeys** block (`#passkey-new`, `#passkey-refresh`, `#passkey-body`). WebAuthn bytes cross as base64url; the page calls neither `/api/session` nor `/api/password`. `tests/test.cjs` asserts the absence of both fields, the absence of `signin-form`, and that `cloud.js` names only the one origin and no key or token literal. |
 | What the browser stores | `localStorage['pf-live-session-v1']` = `{token, csrfToken, kind, label}` — the session token and its CSRF token only, exactly as before. A passkey itself lives in the device's own key store, never here. |
 | Private origin and the function's own pages | Unchanged: password/code sign-in as before, plus the device-code form of v0.19.0. The published dashboard is the only surface the owner's instruction concerned. |
+
+### 8.3 Username-and-password sign-in restored (v0.21.0, 2026-12-31)
+
+The owner rejected the passkey gate of §8.2 and asked for the simple login interface back. **Nothing
+about the boundary changed** — one function origin in `connect-src`, one `Authorization: Bearer`
+session token plus the `x-pf-csrf` header on writes, no key, token or credential in `docs/`, nothing
+financial in browser storage, database row level security and Supabase Auth's own rate limit untouched.
+
+| Piece | As built |
+| --- | --- |
+| The gate (`docs/index.html`) | `<article id=signin>` is one form, `#signin-form`: `#si-user` (`autocomplete=username`) and `#si-pass` (`type=password`, `autocomplete=current-password`) with **Sign in** (`#si-go`), `#si-status` for the answer. §8.2's `#si-passkey`, `#setup-form`, `#si-setup`, `#si-setup-go`, `#si-setup-status` and §8.1's `#device-form`, `#si-code`, `#si-code-go`, `#si-device` are removed, so no passkey, set-up code, device code or emailed code is asked for. |
+| The client (`docs/assets/cloud.js`) | `signIn(username, password)` posts `{username, password}` to `POST /api/session` — the §8 route, server unchanged. The passkey, setup-code and device-code client paths, the WebAuthn helpers (`b64u`, `unb64u`, `passkeyReady`, `askCredential`) and the Passkeys block are deleted, and `tests/test.cjs` asserts none is left. |
+| The username | `PF_OWNER_USERNAME` function secret, set to `user` (code default in `hosted/edge/index.ts`, previously `finance-admin`). The username is only a name: it resolves to the single address in `PF_OWNER_EMAILS` inside the function, and a wrong username answers `401 Incorrect username or password` before any Auth call. |
+| The password | Decided by Supabase Auth through `/auth/v1/token?grant_type=password`; never in `docs/`, never in Git, never logged. The project's minimum length is ten characters, so a shorter temporary password is refused by Supabase (`422`) and is not worked around (`TASKS.md` B-14). Supabase Auth's own `429` is relayed as `429 Too many attempts`, never as a wrong password. |
+| Remembered session | `localStorage['pf-live-session-v1']` = `{token, csrfToken, username, kind: 'password'}` — the session token only, re-tried once on load so desktop and mobile both stay signed in between visits. **Sign out** clears it here and revokes it on the server. |
+| Devices | `<article id=device-live>` keeps `#device-refresh`, `#device-body` and the revoke button as the record of device authorisations issued before v0.21.0; the page issues no code and lists no passkey. |
+| Private origin and the function's own pages | Unchanged: password or emailed code, plus the device-code form of v0.19.0, plus the passkey routes of §8.2 (still served; the published page no longer calls them). |
 
 ## 9. Automated financial document collection — as built (v0.14.0, 2026-12-28; workflow active and end-to-end verified v0.16.0, 2026-12-29)
 

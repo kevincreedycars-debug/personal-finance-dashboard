@@ -6,22 +6,14 @@
 <header class=top><b>◒　PERSONAL FINANCE</b><small>Owner dashboard · v<span id=version>—</span></small></header>
 <article id=signin>
 <h1>Sign in</h1>
-<p class=banner><b>This is your own financial dashboard.</b> Press <b>Sign in with a passkey</b> and confirm with the fingerprint, face or screen lock on this device. There is no password to type, and none is stored in this page. Your statements, balances, budget and history are stored in your private Supabase database and are only ever returned to a signed-in session.</p>
-<div class=row><button id=si-passkey type=button>Sign in with a passkey</button></div>
-<form id=setup-form aria-label="Set up a passkey">
-<p class=hint><b>First time on this device?</b> On your own PC, in the private workspace, run <code>tools\passkey-setup.cjs</code> — it prints a one-time setup code that lasts ten minutes and works once. Type it here and press <b>Set up a passkey</b>: this device then makes its own passkey and signs in with it alone. No password is asked for at any point.</p>
-<div class=row><label for=si-setup>Setup code</label><input id=si-setup name=code inputmode=text autocapitalize=characters autocomplete=one-time-code spellcheck=false maxlength=9 placeholder="ABCD-EFGH"></div>
-<div class=row><button id=si-setup-go type=submit>Set up a passkey</button></div>
-</form>
-<form id=device-form aria-label="Authorise this device">
-<p class=hint><b>Authorise this device once</b> instead of signing in each time. On a device that is already signed in open <b>Devices</b> and press <b>Authorise a new device</b>: an eight-character code appears there. Type it here and this device stays signed in for as long as you use it, without another sign-in.</p>
-<div class=row><label for=si-code>Device code</label><input id=si-code name=code inputmode=text autocapitalize=characters autocomplete=one-time-code spellcheck=false maxlength=9 placeholder="ABCD-EFGH"></div>
-<div class=row><button id=si-code-go type=submit>Authorise this device</button></div>
+<p class=banner><b>This is your own financial dashboard.</b> Sign in with your username and password. Your statements, balances, budget and history are stored in your private Supabase database and are only ever returned to a signed-in session. The password is checked by Supabase Auth — it is never stored in this page.</p>
+<form id=signin-form aria-label="Owner sign in">
+<div class=row><label for=si-user>Username</label><input id=si-user name=username autocomplete=username autocapitalize=none spellcheck=false required></div>
+<div class=row><label for=si-pass>Password</label><input id=si-pass name=password type=password autocomplete=current-password required></div>
+<div class=row><button id=si-go type=submit>Sign in</button></div>
 </form>
 <div id=si-status role=status></div>
-<div id=si-setup-status role=status></div>
-<div id=si-device role=status></div>
-<small>Nothing in this browser holds a password. A passkey stays in this device's own key store; this dashboard keeps only its public key, so nothing kept in the database can be used to sign in. A passkey sign-in lasts a week of no use and a month at most; an authorised device stays signed in for as long as you use it (ninety days of no use ends it, a year at most); signing out forgets this browser's token and revokes it on the server.</small>
+<small>This device is remembered: once you sign in, the dashboard keeps your session for a week of no use and a month at most, so you are not asked to sign in again here. Signing out forgets it in this browser and revokes it on the server. The password is never stored in this browser — only the session token is.</small>
 </article>
 <div id=app hidden>
 <header class=row><span><b>Signed in as <span id=who>—</span></b></span><span class=row><button id=signout>Sign out</button><button id=signout-all>Sign out everywhere</button></span></header>
@@ -69,15 +61,9 @@
 <div><h3>Register an account</h3><form id=account-form><div class=row><label for=acct-key>Key</label><input id=acct-key placeholder="Bank/Acct-1234" required></div><div class=row><label for=acct-name>Name</label><input id=acct-name placeholder="Current account" required></div><div class=row><label for=acct-kind>Kind</label><select id=acct-kind><option value=cash>cash</option><option value=liability>liability</option></select></div><div class=row><label for=acct-open>Opening £ (blank = unknown)</label><input id=acct-open inputmode=decimal placeholder="unknown"></div><div class=row><label for=acct-date>Opening date</label><input id=acct-date type=date required></div><div class=row><button type=submit>Add account</button></div></form></div>
 </div>
 </article>
-<article id=device-live><h2>Devices</h2><p><b>Passkeys</b> are how you sign in: the fingerprint, face or screen lock on your own device, with no password anywhere. <b>Set up a passkey on this device</b> makes one here in a single press (this device is already signed in), and the list below shows every passkey, when it was added, when it was last used and one press to remove it. A passkey removed here is refused at its very next sign-in. Every <b>authorised device</b> and when each was authorised, last used and (if it has been) revoked is listed under it: <b>Authorise a new device</b> shows a one-time code to type on another device, which then stays signed in without another sign-in. A code lasts ten minutes, works once, and stops working after five wrong tries.</p>
-<h3>Passkeys</h3>
-<div class=row><button id=passkey-new type=button>Set up a passkey on this device</button><button id=passkey-refresh type=button>Refresh passkeys</button></div>
-<div id=passkey-status role=status></div>
-<div id=passkey-body></div>
-<h3>Authorised devices</h3>
-<div class=row><button id=device-new type=button>Authorise a new device</button><button id=device-refresh type=button>Refresh devices</button></div>
+<article id=device-live><h2>Devices</h2><p>Every <b>authorised device</b> is listed below: when it was authorised, when it was last used and whether it has been revoked, with one press to revoke it. Revoking a device ends its access at once; the row stays here as the record. Signing in with your username and password is all a new device needs — there is no code to type.</p>
+<div class=row><button id=device-refresh type=button>Refresh devices</button></div>
 <div id=device-status role=status></div>
-<div id=device-code></div>
 <div id=device-body></div>
 </article>
 </div>

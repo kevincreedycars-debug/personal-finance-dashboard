@@ -25,25 +25,26 @@ const pageText=l=>p.innerText(l)
 assert.equal(await p.evaluate(()=>document.querySelector('meta[http-equiv="Content-Security-Policy"]').content),
  'default-src \'none\'; style-src \'self\'; script-src \'self\'; connect-src https://ykqwbtfcvvnzfyrvctsc.supabase.co; form-action \'none\'; base-uri \'none\'')
 assert.equal(await p.locator('#signin h1').innerText(),'Sign in')
-// v0.20.0 passwordless access: the username-and-password form is gone. A passkey is the only
-// credential the gate asks for; a new device is set up once with a one-time setup code. No password
-// field, no username field and no "Sign in" submit exist on the page any more.
-assert.equal(await p.locator('#si-passkey').innerText(),'Sign in with a passkey')
-assert.equal(await p.locator('#signin input[type=password]').count(),0,'No password field is offered any more')
-assert.equal(await p.locator('#si-user').count(),0,'No username field is offered any more')
-assert.equal(await p.locator('#signin-form').count(),0,'The username-and-password form is gone')
-assert.equal(await p.locator('#setup-form label[for=si-setup]').innerText(),'Setup code')
-assert.equal(await p.locator('#si-setup-go').innerText(),'Set up a passkey')
-assert.match(await p.locator('#signin').innerText(),/There is no password to type/,'the gate tells the owner a passkey needs no password')
-// v0.17.0 device authorisation: a second, password-free way in, once per device. The code is shown on
-// a device that is already signed in and typed here; this offline suite never calls the function.
-assert.equal(await p.locator('#device-form label[for=si-code]').innerText(),'Device code')
-assert.equal(await p.locator('#si-code-go').innerText(),'Authorise this device')
+// v0.21.0 (owner instruction 2026-12-31): the username-and-password gate is restored. A username
+// field, a password field and one Sign in button are the whole gate; the username is only a name and
+// the password is decided by Supabase Auth inside the function, so no credential lives in the page.
+assert.equal(await p.locator('#signin-form label[for=si-user]').innerText(),'Username')
+assert.equal(await p.locator('#signin-form label[for=si-pass]').innerText(),'Password')
+assert.equal(await p.locator('#si-pass').getAttribute('type'),'password')
+assert.equal(await p.locator('#si-pass').getAttribute('autocomplete'),'current-password')
+assert.equal(await p.locator('#si-user').getAttribute('autocomplete'),'username')
+assert.equal(await p.locator('#si-go').innerText(),'Sign in')
+assert.equal(await p.locator('#signin input').count(),2,'the gate asks for a username and a password and nothing else')
+// No passkey, setup code, device code or emailed code is asked for at the gate any more.
+for(const id of ['si-passkey','setup-form','si-setup','si-setup-go','si-setup-status','device-form','si-code','si-code-go','si-device'])assert.equal(await p.locator('#'+id).count(),0,'the gate no longer offers '+id)
+assert.doesNotMatch(await p.locator('#signin').innerText(),/passkey|setup code|device code|verification code/i,'the gate asks for no passkey, code or email verification')
+// v0.17.0 device authorisation remains as the record of devices with revoke only: the page issues no
+// device code, and no passkey is set up or listed here.
 assert.equal(await p.locator('#device-live h2').textContent(),'Devices')
-assert.equal(await p.locator('#device-new').textContent(),'Authorise a new device')
-// v0.20.0 passkeys are managed in the same section: set one up on this device, list them, remove one.
-assert.equal(await p.locator('#passkey-new').textContent(),'Set up a passkey on this device')
-assert.equal(await p.locator('#passkey-refresh').textContent(),'Refresh passkeys')
+assert.equal(await p.locator('#device-new').count(),0,'no device code is issued by the page')
+assert.equal(await p.locator('#device-code').count(),0,'no device code is shown by the page')
+assert.equal(await p.locator('#device-refresh').textContent(),'Refresh devices')
+for(const id of ['passkey-new','passkey-refresh','passkey-status','passkey-body'])assert.equal(await p.locator('#'+id).count(),0,'passkeys are not part of the page')
 assert.equal(await p.evaluate(()=>document.querySelector('#app').hidden),true)
 assert.equal(await p.locator('#signout').textContent(),'Sign out')
 assert.equal(await p.locator('#signout-all').textContent(),'Sign out everywhere')
@@ -87,28 +88,25 @@ for(const f of ['index.html','assets/cloud.js','assets/site.css','assets/app.js'
  const src=fs.readFileSync(path.join(__dirname,'..','docs',f),'utf8')
  assert.doesNotMatch(src,/silver17|app\.n8n\.cloud|n8n\.cloud\/home/,f+' carries no n8n workspace address — the function supplies the link at run time')
 }
-// v0.17.0 device authorisation is asked for through the one function origin and nowhere else, and no
-// key, service-role secret or token literal is written into the page: the code is proof and the
-// device's own token is issued per request.
+// Sign-in is asked for through the one function origin and nowhere else, and no key, service-role
+// secret or credential literal is written into the page: the username is a name the owner types and
+// the password is decided by Supabase Auth inside the function.
 {
  const cloud=fs.readFileSync(path.join(__dirname,'..','docs','assets','cloud.js'),'utf8')
  assert.equal((cloud.match(/https?:\/\/[^'"\s]+/g)||[]).filter(u=>u!=='http://www.w3.org/2000/svg')
   .every(u=>u.startsWith('https://ykqwbtfcvvnzfyrvctsc.supabase.co/')),true,'the page names exactly one origin')
- assert.match(cloud,/\/api\/device\/enrol/,'a device is authorised through the function')
- assert.match(cloud,/\/api\/device\/code/,'the one-time code is issued by the function')
+ assert.match(cloud,/\/api\/session/,'the username and password are checked by the function')
+ assert.match(cloud,/body:\{username,password\}/,'the form posts the username and password to the function')
  assert.match(cloud,/\/api\/device\/revoke/,'a device is revoked through the function')
  assert.doesNotMatch(cloud,/service_role|apikey|eyJ[A-Za-z0-9_-]{12,}/,'no key or token literal in the page')
- // v0.20.0 passkeys: the page never posts a password anywhere — /api/session is not called at all —
- // and a passkey is verified through the function's own passkey routes on that same one origin.
- assert.match(cloud,/\/api\/passkey\/begin/,'a passkey sign-in starts at the function')
- assert.match(cloud,/\/api\/passkey\/signin/,'the passkey answer is verified by the function')
- assert.match(cloud,/\/api\/passkey\/setup/,'a passkey is set up with a one-time setup code')
- assert.match(cloud,/\/api\/passkey\/enrol/,'the new passkey is registered by the function')
- assert.match(cloud,/\/api\/passkey\/revoke/,'a passkey is removed through the function')
- assert.doesNotMatch(cloud,/\/api\/session\b|\/api\/password|body:\{username|si-user|current-password/,'no username or password is sent or asked for by the page')
+ // v0.21.0: passkeys, setup codes and device codes are gone from the page, and nothing in it asks
+ // for a code of any kind or reaches for WebAuthn.
+ assert.doesNotMatch(cloud,/\/api\/passkey|\/api\/device\/code|\/api\/device\/enrol|navigator\.credentials|PublicKeyCredential/,'no passkey or device-code path is left in the page')
+ assert.doesNotMatch(cloud,/si-passkey|si-setup|si-code|passkey-body|device-code/,'no passkey or device-code element is referenced')
+ assert.doesNotMatch(cloud,/PF_OWNER|SUPABASE_|username:\s*'[^']+'/,'no credential literal is embedded in the page')
 }
 assert.equal(await p.locator('#doc-search').textContent(),'Search library')
-for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','device-code','passkey-body','monthly-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox, payslip, device, passkey or month is rendered while signed out')
+for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','monthly-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox, payslip, device or month is rendered while signed out')
 assert.equal(await p.evaluate(()=>localStorage.getItem('pf-live-session-v1')),null)
 for(const id of ['ov-tiles','budget-live-body','tx-body','accounts-body','worth-body','subs-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No financial record is rendered while signed out')
 await fits()
