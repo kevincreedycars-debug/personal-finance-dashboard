@@ -2,6 +2,67 @@
 
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
+## v0.22.0 · 2027-01-01 · Any financial document uploaded from the dashboard (PDF, CSV, XLS, XLSX, TXT)
+
+Owner directive (January 2027): the CSV-only upload must take any financial document, work from a
+phone, keep every file private, and never let one bad file block a batch.
+
+Fixed:
+- **Why a statement PDF chosen on a phone could not be read.** `docs/assets/cloud.js` read every
+  chosen file with `File.text()` and posted `{name, text}` to `/api/intake/check`. A PDF or a workbook
+  read as text is destroyed before it is ever sent (every byte above `0x7F` becomes `U+FFFD`), and the
+  file control itself offered CSV alone (`accept=".csv,text/csv"`). Both are corrected: a CSV export
+  keeps the statement path, everything else leaves the page as bytes.
+
+Added:
+- **`POST /api/documents/upload`** (private `server/app.mjs`): one document per request, base64 in the
+  body, inside the same bearer session and `x-pf-csrf` header as every other write, `UPLOAD_BODY` cap
+  `ceil(8 MB × 4/3) + 64 KB`, delegating to `receiveDocument({source:'manual'})`. The bytes travel
+  only inside the session the page already has: no Storage URL, bucket name, key or second origin
+  reaches `docs/`, and the CSP string is unchanged (`tests/test.cjs` asserts it verbatim).
+- `server/collection.mjs` threads a `source` (`'email'` on the n8n collection routes, `'manual'` on
+  the dashboard route) through every `putDocument` / `addSource` instead of hardcoding `'email'`; a
+  `.xls` is stored as `application/octet-stream` (the document `mime` check has no
+  `application/vnd.ms-excel`); the unsupported-statement review reason now says whether a PDF text
+  layer was actually read.
+- `engine/documents.mjs` `sniffDocument` recognises an OLE2 workbook named `.xls` (`{kind:'xls'}`) and
+  printable text under those names (`{kind:'text'}`) instead of refusing both outright.
+- **The page** (`docs/index.html`, `docs/assets/cloud.js`): the control offers PDF, CSV, TXT, XLS and
+  XLSX — extensions plus the MIME types Android, iOS and desktop browsers report for them — and stays
+  `multiple`. A `.csv` name takes the statement path as before (`/api/intake/check`, the opening-balance
+  prompt, **Confirm and import**). Every other file is read as bytes, base64-encoded in 8 KB chunks and
+  sent one at a time; the card below the batch shows what the engine made of it — document type,
+  institution, account, size, MIME type, and the engine's own review reason — with a duplicate named
+  as already in the library (same SHA-256) and a refusal (`.exe`, a damaged or empty file) shown in the
+  engine's words without stopping the batch. A file over 8 MB is refused in the page before anything is
+  sent, and the library redraws once a batch has stored any document. If the deployed function does not
+  serve the route yet, the page says the function needs its next deployment rather than blaming the file.
+- `tests/documents.test.cjs` (private): session, CSRF and base64 validation on the new route, PDF, CSV,
+  `.xls` and text-document classification, duplicate by hash, a refused `.exe` and a byte-for-byte
+  download through the session.
+- `tests/test.cjs`: the renamed section and button, the accept list, `multiple`, and static pins that
+  only a `.csv` name is read as text, that the bytes are chunked into base64, and that the client
+  ceiling is the engine's own 8 MB.
+
+Changed:
+- Section heading and button: **Upload statements and documents**, with one paragraph saying what
+  happens to each format and that nothing but your own dashboard is contacted.
+
+Known limit:
+- The new route needs document storage, which the hosted function has and a bare local server does not:
+  locally a non-CSV upload answers `400 Document storage is not configured` and a CSV export still
+  imports through `/api/intake/*`.
+
+Verified:
+- Private `npm test` exit 0 — 20 suites, including `documents` (new cases), `hosted`, `local-mode`,
+  `n8n`.
+- Public `npm test` exit 0 — CSP unchanged, five same-origin requests, no request to any other origin.
+- Not yet live: the Edge Function `pf` must be redeployed from the owner's PC
+  (`run-with-finance-credentials.ps1 -Command node -Arguments tools\deploy-edge.cjs`, `DEPLOY.md`
+  §10.1) before a non-CSV upload from the published page can succeed. Recorded as open work in
+  `TASKS.md` §13.
+
+
 ## v0.21.1 · 2026-12-31 · Dashboard password set at the owner's direction; B-14 cleared
 
 Owner instruction: set the dashboard password to the value the owner chose (at least ten characters, so

@@ -519,33 +519,79 @@ function renderMonthNote(mp){
   row.topOut.map(t=>[t.description,money(t.amount),t.recurring?'yes':'no']))
 }
 const OUTCOME={accept:['','WOULD IMPORT'],incomplete:['sim','NEEDS OPENING'],skip:['plan','SKIPPED'],reject:['no','REFUSED']}
+// v0.22.0: any financial document, not CSV alone. A CSV export is checked and imported as a statement.
+// Everything else — a PDF statement, an Excel workbook, a text document — is sniffed and classified by
+// the engine and kept, once only, in the owner's private document library. The bytes leave here as
+// base64 inside this page's own session: read as text (the old path) a PDF or workbook was destroyed
+// before it was ever sent, which is why a statement PDF uploaded from a phone could not be read.
+const MAX_FILES=12
+const MAX_DOC=8*1024*1024
+const STATEMENT_NAME=/\.csv$/i
+const bytesText=n=>n>=1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB'
 async function runCheck(files){
  $('cloud-status').textContent='Checking '+files.length+' file'+(files.length===1?'':'s')+'…'
  $('cloud-confirm').disabled=true
  const out=await call('/api/intake/check',{method:'POST',body:{files}})
- upload={files,list:out.files,note:null}
+ upload={...upload,files,list:out.files,note:null}
+ renderUpload()
+}
+async function bytesBase64(file){
+ const buf=new Uint8Array(await file.arrayBuffer())
+ let binary=''
+ for(let i=0;i<buf.length;i+=8192)binary+=String.fromCharCode.apply(null,buf.subarray(i,i+8192))
+ return btoa(binary)
+}
+async function uploadDocument(file){
+ const entry={name:file.name,bytes:file.size,document:null,duplicate:false,error:null}
+ upload.docs.push(entry)
+ renderUpload()
+ if(file.size>MAX_DOC){entry.error='This file is '+bytesText(file.size)+' — the dashboard keeps a document up to '+bytesText(MAX_DOC);renderUpload();return}
+ $('cloud-status').textContent='Uploading '+file.name+'…'
+ try{
+  const out=await call('/api/documents/upload',{method:'POST',body:{filename:file.name,
+   base64:await bytesBase64(file),receivedOn:new Date().toISOString().slice(0,10)}})
+  entry.document=out.document
+  entry.duplicate=!!out.duplicate
+ }catch(error){
+  // The page and the function are deployed separately: a page that offers a route the deployed
+  // function does not serve yet says so, instead of blaming the file. A CSV export still imports.
+  entry.error=/\(404\)$/.test(error.message||'')
+   ?'The dashboard service has no document upload route yet — the function needs its next deployment. A CSV export still imports.'
+   :error.message
+ }
  renderUpload()
 }
 async function checkUpload(){
  const chosen=[...$('cloud-files').files]
  if(!chosen.length)return
- if(chosen.length>12){$('cloud-status').textContent='Choose at most 12 files in one upload';return}
- const files=[]
- for(const f of chosen)files.push({name:f.name,text:await f.text()})
- await runCheck(files)
+ if(chosen.length>MAX_FILES){$('cloud-status').textContent='Choose at most '+MAX_FILES+' files in one batch';return}
+ const sheets=chosen.filter(f=>STATEMENT_NAME.test(f.name)),docs=chosen.filter(f=>!STATEMENT_NAME.test(f.name))
+ upload={files:[],list:[],note:null,docs:[]}
+ if(sheets.length){
+  const files=[]
+  for(const f of sheets)files.push({name:f.name,text:await f.text()})
+  upload.files=files
+  await runCheck(files)
+ }else renderUpload()
+ for(const f of docs)await uploadDocument(f)
+ $('cloud-files').value=''
+ if(upload.docs.some(x=>x.document))await refresh()
 }
 function renderUpload(){
  const list=clear($('cloud-files-list'))
  if(!upload)return
- const f=upload.list,counts={accept:0,incomplete:0,skip:0,reject:0}
+ const f=upload.list||[],docs=upload.docs||[],counts={accept:0,incomplete:0,skip:0,reject:0}
  for(const x of f)counts[x.outcome]=(counts[x.outcome]||0)+1
+ const kept=docs.filter(x=>x.document).length
  if(upload.note)$('cloud-status').textContent=upload.note
  else{
-  const bits=[f.length+' file'+(f.length===1?'':'s')+' read · '+counts.accept+' would import']
+  const bits=[]
+  if(f.length)bits.push(f.length+' statement'+(f.length===1?'':'s')+' read · '+counts.accept+' would import')
   if(counts.incomplete)bits.push(counts.incomplete+' needs an opening balance')
   if(counts.skip)bits.push(counts.skip+' skipped')
   if(counts.reject)bits.push(counts.reject+' refused')
-  $('cloud-status').textContent=bits.join(' · ')
+  if(docs.length)bits.push(kept+' of '+docs.length+' document'+(docs.length===1?'':'s')+' kept in your library')
+  $('cloud-status').textContent=bits.length?bits.join(' · '):'Choose one or more files'
  }
  f.forEach((x,index)=>{
   const box=make('div','ufile')
@@ -579,6 +625,26 @@ function renderUpload(){
    para(box,x.transferHints.length+' row'+(x.transferHints.length===1?'':'s')+' read like a card repayment or internal transfer — set them to Transfer in Transactions after importing.','hint')
   list.append(box)
  })
+ for(const x of docs){
+  const box=make('div','ufile')
+  const head=make('div','row')
+  const doc=x.document
+  const mark=x.error?['no','NOT KEPT']:x.duplicate?['plan','ALREADY IN LIBRARY']:DOC_STATUS[doc.parseStatus]||['plan','KEPT']
+  head.append(make('b','',x.name),tag(mark[0],mark[1]))
+  box.append(head)
+  if(x.error)para(box,x.error)
+  if(doc){
+   kv(box,'What it is',String(doc.docType||'other').replace(/_/g,' ')
+    +(doc.institution?' · '+doc.institution:'')+(doc.accountKey?' · '+doc.accountKey:''))
+   kv(box,'Kept',bytesText(doc.bytes)+' · '+doc.mime
+    +(doc.evidence?' · read from '+doc.evidence:''))
+   if(doc.reviewReason)para(box,doc.reviewReason)
+   if(x.duplicate)para(box,'The same file was already in your library — its hash matched, so nothing was stored twice.','hint')
+   else if(doc.parseStatus!=='imported')
+    para(box,'Stored in Financial Documents, where it can be downloaded again. A document never changes a balance or a row on its own.','hint')
+  }
+  list.append(box)
+ }
  $('cloud-confirm').disabled=!(counts.accept>0||counts.incomplete>0)
 }
 
@@ -593,7 +659,7 @@ async function confirmUpload(){
  $('cloud-confirm').disabled=true
  const out=await call('/api/intake/confirm',{method:'POST',body:{files}})
  const accepted=(out.accepted||[]).length
- upload={files:upload.files,list:out.files,note:accepted
+ upload={...upload,files:upload.files,list:out.files,note:accepted
   ?'Imported '+accepted+' statement'+(accepted===1?'':'s')+' · every balance, chart, budget comparison and figure recalculated and saved to your database'
   :'Nothing was imported — see each file below'}
  renderUpload()

@@ -319,3 +319,28 @@ Findings:
 | --- | --- | --- |
 | F-59 | A setup code typed while another live code exists must not be reported as merely "incorrect" once its five attempts are spent | `db/passkey.mjs` `setupRow()` checks a matching locked row before counting a fresh attempt: `reason: 'attempts'` with its own sentence; `tests/passkey.test.cjs` pins it |
 | F-60 | The session label is normalised by `deviceLabel()`, which strips non-ASCII characters, so a `·` separator would have left double spaces | The passkey session is labelled `Passkey: <device>` in ASCII; `tests/passkey.test.cjs` asserts the exact label |
+
+## 13. Owner-directed work of 2027-01-01 · universal document upload (v0.22.0)
+
+Owner directive (January 2027): replace the CSV-only upload with one that takes **any** financial
+document — a statement PDF exported on a phone, a CSV, an Excel workbook or a text file — several
+files at once, each recognised for what it is, kept privately, and refused in its own words without
+blocking the rest of the batch. Criteria and as-built record: `CHANGELOG.md` v0.22.0.
+
+| ID | Task | Status |
+| --- | --- | --- |
+| O-21 | Root cause of unreadable phone uploads found and removed (`File.text()` on binary files; `accept=".csv,text/csv"`) | DONE — `docs/assets/cloud.js` reads bytes and encodes them in 8 KB chunks; `docs/index.html` offers PDF, CSV, TXT, XLS, XLSX with the MIME types Android and iOS report |
+| O-22 | Private route `POST /api/documents/upload` (bearer session + `x-pf-csrf`, one base64 document per request, 8 MB engine ceiling) | DONE — `server/app.mjs`, `server/collection.mjs` (`source` threaded, `.xls` → `application/octet-stream`), `engine/documents.mjs` (`sniffDocument` recognises OLE2 `.xls` and printable text under that name); `tests/documents.test.cjs` new cases green |
+| O-23 | Page renders what the engine made of each document (type, institution, account, size, MIME, review reason), names a duplicate by hash, refuses over 8 MB before sending, keeps the CSV statement path and the opening-balance prompt intact | DONE — `docs/assets/cloud.js` `uploadDocument` / `renderUpload` / `checkUpload`; `tests/test.cjs` pins the control, the accept list, `multiple` and the byte path |
+| O-24 | Deploy the function so the live page can use the route | **OPEN — owner action only:** on the owner's PC, `run-with-finance-credentials.ps1 -Command node -Arguments tools\deploy-edge.cjs` from `d:\Personal Finance Private` (`DEPLOY.md` §10.1). Until then the published page answers a non-CSV upload with "the function needs its next deployment" and a CSV export still imports |
+| O-25 | Local server (`npm run private`) has no document storage, so a non-CSV upload there answers `400 Document storage is not configured` | OPEN — deliberate: the hosted function owns the bucket and the page points at it. CSV imports through `/api/intake/*` are unaffected. A local file-backed storage would be a separate owner-approved change |
+| O-26 | Remaining January 2027 directive items — Amex £325.18 dated liability and its reconciliation, the Farnborough budget migration with D/M allocations and suggested discretionary limits, the Jan 2027 baseline with partial-versus-reconciled net worth labelling, exceptional expenditure separation, income and savings projections, the n8n mailbox authorisation steps with the 06:00 Europe/London schedule (B-09), and the action-centre checklist replacing `ov-gaps` | TODO — next, in that order |
+
+Findings:
+
+| ID | Finding | Resolution |
+| --- | --- | --- |
+| F-61 | The document `mime` check constraint in `0008_documents.sql` (both dialects) allows no `application/vnd.ms-excel`, so a workbook sniffed as `.xls` could not be stored under its real type | Stored as `application/octet-stream`, the same neutral type the signed-upload path already uses for an unrecognised workbook; no migration was needed and the sniffed document type is what the page and the library show |
+| F-62 | The collection helpers hardcoded `source: 'email'` on every stored document, which would have labelled a file the owner uploaded by hand as collected from a mailbox | `server/collection.mjs` now takes a `source` parameter (`'manual'` on the dashboard route, `'email'` on `/api/collection/*`), pinned by `tests/documents.test.cjs` |
+| F-63 | `docs/assets/cloud.js` is one IIFE, so a browser test cannot reach `bytesBase64` directly and the public suite has no route to mock without calling the private origin | The public suite pins the byte path at the source level (only a `.csv` name is read as text, `String.fromCharCode.apply` chunking, `btoa`, the 8 MB ceiling) and the private suite pins the stored bytes byte-for-byte through a real download; nothing in the offline public suite touches the hosted origin |
+

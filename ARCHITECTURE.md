@@ -278,3 +278,24 @@ Owner milestone: collect statements, payslips, invoices and other financial docu
 | Dots summary interface | Planned only (`TASKS.md` B-10): no route exists and nothing is exposed. The design is a single read-only `GET /api/summary` on the function, authenticated by its own scoped token, returning approved scalar fields only — net worth, monthly income and expenditure, budget performance, savings achieved, upcoming bills, potential savings, missing documents — never a document, a row, a description or the database. |
 
 **Trust boundary:** the collection token exists only as a function secret and as an n8n Header Auth credential; the storage service-role key stays in the function; the n8n workflow holds no token in its JSON and never executes, evaluates or forwards email content; the page still names exactly one `connect-src` origin and carries no key. Document bytes travel n8n → Storage (signed URL) → function; the browser only ever sees `GET /api/documents/file` over its own session. Synthetic fixtures only in both repositories' tests.
+
+
+### 9.1 Manual upload from the dashboard — as built (v0.22.0, 2027-01-01)
+
+The owner uploads a financial document by hand from the same page. Nothing in the trust boundary
+moves: the bytes travel inside the bearer session the page already holds, so `docs/` still names one
+`connect-src` origin and holds no key, no bucket name and no Storage URL.
+
+| Piece | As built |
+| --- | --- |
+| `POST /api/documents/upload` (private `server/app.mjs`) | Owner session plus `x-pf-csrf`. Body `{filename, base64, receivedOn}` — one document per request, `UPLOAD_BODY` cap `ceil(8 MB × 4/3) + 64 KB`. The base64 is validated before use, then `receiveDocument({source:'manual'})` hashes, sniffs, stores once, classifies and processes exactly as a collected document. Answers `{ok, duplicate, stored, document}` where `document` is `presentDocument(...)`: `duplicate: true` means the SHA-256 was already in the library and nothing new was stored. No storage configured (a bare local server) answers `400 Document storage is not configured`. |
+| `server/collection.mjs` | `putDocument` / `addSource` take a `source` parameter instead of hardcoding `'email'` — `'manual'` here, `'email'` on `/api/collection/*`. A `.xls` is stored as `application/octet-stream`, since the document `mime` check allows no `application/vnd.ms-excel`; the document type is what the page shows. |
+| `engine/documents.mjs` | `sniffDocument` recognises an OLE2 workbook named `.xls` (`{kind:'xls'}`) and printable text under those names, instead of refusing both. Macro, script and archive formats are still refused before anything is stored. |
+| `docs/index.html` + `docs/assets/cloud.js` | Control `#cloud-files`, `multiple`, `accept` = `.pdf,.csv,.txt,.xls,.xlsx` plus the MIME types Android, iOS and desktop browsers report. `STATEMENT_NAME = /\.csv$/i`: only a `.csv` name takes the statement path (`/api/intake/check`, opening-balance prompt, **Confirm and import**). Every other file is read with `arrayBuffer()`, base64-encoded in 8 KB chunks (`String.fromCharCode.apply` + `btoa`) and sent one at a time, so no file is read as text and no refusal stops the batch. `MAX_FILES = 12`, `MAX_DOC = 8 MB` matching the engine ceiling; a larger file is refused in the page before anything is sent. Each card shows the engine's document type, institution, account, size, MIME type and review reason, and the library redraws once a batch has stored anything. |
+| Data contracts | Unchanged. `presentDocument` fields the page reads: `id, docType, institution, accountKey, classification, filename, bytes, mime, period, receivedOn, collectedAt, processedAt, parseStatus, reconcileStatus, statementKey, reviewReason, evidence, source`. |
+| Tests | Private `tests/documents.test.cjs` covers the route: session and CSRF required, base64 validated, PDF/CSV/`.xls`/text classified, duplicate by hash, a refused executable, and a byte-for-byte download through the session. Public `tests/test.cjs` pins the CSP string, the five same-origin requests, `accept` and `multiple`, and asserts at source level that only a `.csv` name is read as text and that the bytes are chunked into base64. |
+
+**Outstanding:** the deployed function `pf` does not serve the route until it is redeployed from the
+owner's PC (`DEPLOY.md` §10.1 there, `TASKS.md` O-24). Until then the published page answers a non-CSV
+upload with the server's own 404 wording — the function needs its next deployment — and a CSV export
+still imports.

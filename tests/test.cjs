@@ -50,8 +50,14 @@ assert.equal(await p.locator('#signout').textContent(),'Sign out')
 assert.equal(await p.locator('#signout-all').textContent(),'Sign out everywhere')
 assert.deepEqual(await p.locator('.nav a').evaluateAll(list=>list.map(a=>a.textContent)),
  ['Overview','Budget','Transactions','Accounts','Net Worth','Monthly','Monthly review','Subscriptions','Financial Documents','Income & Payslips','Upload Statements','Business Finances','Devices'])
-assert.equal(await p.locator('#upload-live h2').textContent(),'Upload latest statements')
-assert.equal(await p.locator('#cloud-upload').textContent(),'Upload latest statements')
+// v0.22.0 (owner instruction 2026-12-31): the file control takes any financial document, not a CSV
+// alone, so a statement PDF exported on a phone can be chosen there; every other format is sniffed
+// and classified by the engine and kept in the private library.
+assert.equal(await p.locator('#upload-live h2').textContent(),'Upload statements and documents')
+assert.equal(await p.locator('#cloud-upload').textContent(),'Upload statements and documents')
+assert.equal(await p.locator('#cloud-files').evaluate(el=>el.multiple),true,'several files can be chosen at once')
+assert.equal(await p.locator('#cloud-files').getAttribute('accept'),
+ '.pdf,.csv,.txt,.xls,.xlsx,application/pdf,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream')
 // v0.14.0 sections exist and are empty while signed out: nothing is listed without a live session.
 assert.equal(await p.locator('#docs-live h2').textContent(),'Financial documents')
 assert.equal(await p.locator('#income-live h2').textContent(),'Income & payslips')
@@ -104,6 +110,15 @@ for(const f of ['index.html','assets/cloud.js','assets/site.css','assets/app.js'
  assert.doesNotMatch(cloud,/\/api\/passkey|\/api\/device\/code|\/api\/device\/enrol|navigator\.credentials|PublicKeyCredential/,'no passkey or device-code path is left in the page')
  assert.doesNotMatch(cloud,/si-passkey|si-setup|si-code|passkey-body|device-code/,'no passkey or device-code element is referenced')
  assert.doesNotMatch(cloud,/PF_OWNER|SUPABASE_|username:\s*'[^']+'/,'no credential literal is embedded in the page')
+ // v0.22.0: only a CSV export is read as text and checked as a statement. Every other document —
+ // PDF, workbook, text — leaves the page as bytes, base64 inside the same session, and is sent to
+ // the function's own upload route; reading a PDF as text destroyed it before it was ever sent.
+ assert.match(cloud,/const STATEMENT_NAME=\/\\\.csv\$\/i/,'only a .csv name takes the statement path')
+ assert.match(cloud,/\/api\/documents\/upload/,'a document is uploaded through the function')
+ assert.match(cloud,/btoa\(/,'the bytes are encoded, not read as text')
+ assert.match(cloud,/const MAX_DOC=8\*1024\*1024/,'the client refuses a document over the engine’s own 8 MB ceiling')
+ assert.match(cloud,/arrayBuffer\(\)/,'the file is read as bytes')
+ assert.match(cloud,/String\.fromCharCode\.apply\(null,buf\.subarray\(/,'the bytes are chunked into base64, so no byte value is lost')
 }
 assert.equal(await p.locator('#doc-search').textContent(),'Search library')
 for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','monthly-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox, payslip, device or month is rendered while signed out')
