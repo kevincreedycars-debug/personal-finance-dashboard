@@ -51,11 +51,23 @@ duplicate by hash, refuses a file over 8 MB before sending, and never lets one r
 `application/octet-stream`; `engine/documents.mjs` `sniffDocument` recognises OLE2 `.xls` and printable
 text under that name. Boundary unchanged: one `connect-src` origin, CSP string identical, no key,
 bucket name or Storage URL in `docs/`. Private `npm test` exit 0 (20 suites) and public `npm test`
-exit 0. **Owner action outstanding (TASKS.md O-24):** redeploy the Edge Function from the owner's PC
-(`run-with-finance-credentials.ps1 -Command node -Arguments tools\deploy-edge.cjs`) — until then a
-non-CSV upload from the published page says the function needs its next deployment and a CSV export
-still imports. Locally a non-CSV upload answers `400 Document storage is not configured` (the local
-server has no bucket — O-25).
+exit 0. **Deployed and verified live the same day (TASKS.md O-24 DONE):** the Edge Function `pf` was
+redeployed through the private credential runner and `supabase functions list` shows it ACTIVE at
+**version 28**; a scratch probe outside both repositories then ran 33 checks, `ALL OK`, exit 0 — a
+synthetic PDF stored once and classified, a duplicate refused by hash, the original downloaded
+byte-for-byte through the session, a mixed batch (text read, workbooks kept for review, an executable
+refused with nothing stored), `/api/intake/check` writing nothing, `/api/import/preview` reading three
+rows out of a printed layout for the owner's registered account — with the ledger byte-identical
+before and after (`accounts=2 statements=1 rows=665 documents=0`, backup fingerprint `1d33f0cbc15c…`,
+7 gaps) and the probe's own library rows and objects deleted. That run found **two defects**, both
+fixed before the commit (F-64: a cue-less CSV was typed from the layout object instead of its id; F-65:
+a document for an unregistered account was stored and then refused `400` with no review reason — it is
+now kept unlinked with `accountKey: null` and its reason). **From 2027-01-01 no synthetic financial row
+is written to the owner's live ledger again:** live verification is read-only after the first day's
+incident (8 probe rows appended and then removed by an owner-approved repair, the ledger proved back to
+its baseline), and the write paths move to an isolated or disposable database (`TASKS.md` O-27).
+Locally a non-CSV upload answers `400 Document storage is not configured` (the local server has no
+bucket — O-25). Full record: private `HANDOVER.md` §0.11.1, `DEPLOY.md` §10.8.
 
 
 ## 1. Where things are

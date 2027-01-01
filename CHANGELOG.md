@@ -13,6 +13,15 @@ Fixed:
   read as text is destroyed before it is ever sent (every byte above `0x7F` becomes `U+FFFD`), and the
   file control itself offered CSV alone (`accept=".csv,text/csv"`). Both are corrected: a CSV export
   keeps the statement path, everything else leaves the page as bytes.
+- **Two defects found by the live verification and fixed in `server/collection.mjs`** (private
+  `HANDOVER.md` §0.11.1). `csvLayout()` returned the layout summary's object rather than its id, so a
+  CSV whose filename carried no cue word was typed `other` instead of `bank_statement`; it now returns
+  `file.layout.id`. And a document for an account that is not in the ledger was written with that
+  `accountKey`, which the store's `updateDocument` refuses — a `400` after the file had already been
+  stored, leaving no review reason. `linkedKey(f)` (`f.account.registered ? f.account.key : null`) is
+  now used in every branch, so such a statement answers `200` with `parseStatus: 'needs_review'`,
+  `accountKey: null` and the reason `"<Account> is not registered yet — register it in Upload, then
+  import <file>"`, and imports nothing.
 
 Added:
 - **`POST /api/documents/upload`** (private `server/app.mjs`): one document per request, base64 in the
@@ -39,7 +48,11 @@ Added:
   serve the route yet, the page says the function needs its next deployment rather than blaming the file.
 - `tests/documents.test.cjs` (private): session, CSRF and base64 validation on the new route, PDF, CSV,
   `.xls` and text-document classification, duplicate by hash, a refused `.exe` and a byte-for-byte
-  download through the session.
+  download through the session. A later case — `PASS · CSV statements: typed from the layout the
+  recogniser read, unregistered accounts kept for the owner` — pins the two live defects: a cue-less CSV
+  is `bank_statement` / `Monzo` / `needs_review` with `accountKey null` and the unregistered-account
+  reason, no rows added; the CRLF re-export of an already-imported week is `stored` / `reconciled` /
+  `/Already in the ledger/`, no rows added.
 - `tests/test.cjs`: the renamed section and button, the accept list, `multiple`, and static pins that
   only a `.csv` name is read as text, that the bytes are chunked into base64, and that the client
   ceiling is the engine's own 8 MB.
@@ -57,10 +70,27 @@ Verified:
 - Private `npm test` exit 0 — 20 suites, including `documents` (new cases), `hosted`, `local-mode`,
   `n8n`.
 - Public `npm test` exit 0 — CSP unchanged, five same-origin requests, no request to any other origin.
-- Not yet live: the Edge Function `pf` must be redeployed from the owner's PC
-  (`run-with-finance-credentials.ps1 -Command node -Arguments tools\deploy-edge.cjs`, `DEPLOY.md`
-  §10.1) before a non-CSV upload from the published page can succeed. Recorded as open work in
-  `TASKS.md` §13.
+- **Live (2027-01-01):** Edge Function `pf` redeployed through the private credential runner
+  (`tools/deploy-edge.cjs`) and `supabase functions list` shows it **ACTIVE at version 28**. A scratch
+  probe outside both repositories then ran **33 checks, `ALL OK`, exit 0** against the owner's own
+  ledger — sign-in; a synthetic PDF stored once, classified `utility_bill · Octopus Energy`,
+  duplicate by hash refused, downloaded byte-for-byte through the session, `401` without a session,
+  bucket not public; `/api/intake/check` reading a CSV as a statement and writing nothing; a CSV
+  statement for an unregistered account waiting unlinked with its review reason; a mixed batch (`.txt`
+  read as text, `.xlsx` and `.xls` kept for review, `.exe` refused with nothing stored, statement PDF
+  text layer read); `/api/import/preview` refusing an unregistered key and reading 3 rows for the
+  owner's registered key, writing nothing. The ledger was byte-identical before and after
+  (`accounts=2 statements=1 rows=665 documents=0`, backup fingerprint `1d33f0cbc15c…`, 7 gaps) and the
+  probe's 7 document rows and 6 stored objects were deleted afterwards — the bucket lists `0 objects`.
+- **The incident and the rule that follows it.** The first live run of the day appended 8 synthetic
+  probe rows to the owner's ledger (with a statement and a revision). They were removed by the
+  owner-approved repair, which ran a dry run first, deleted only the probe's own ids and asserted the
+  ledger back to its baseline with the backup fingerprint unchanged. From 2027-01-01 **no synthetic
+  financial data is written to the live ledger**: live verification is read-only (upload → read the
+  engine's verdict → preview → delete the probe's rows and objects → prove the baseline), and the
+  write paths (`/api/intake/confirm`, `/api/import/profiled`, mixed-batch imports, a chained statement)
+  are proven on an isolated or disposable database. Full record: private `HANDOVER.md` §0.11.1,
+  `DEPLOY.md` §10.8.
 
 
 ## v0.21.1 · 2026-12-31 · Dashboard password set at the owner's direction; B-14 cleared

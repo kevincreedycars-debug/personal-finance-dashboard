@@ -295,7 +295,17 @@ moves: the bytes travel inside the bearer session the page already holds, so `do
 | Data contracts | Unchanged. `presentDocument` fields the page reads: `id, docType, institution, accountKey, classification, filename, bytes, mime, period, receivedOn, collectedAt, processedAt, parseStatus, reconcileStatus, statementKey, reviewReason, evidence, source`. |
 | Tests | Private `tests/documents.test.cjs` covers the route: session and CSRF required, base64 validated, PDF/CSV/`.xls`/text classified, duplicate by hash, a refused executable, and a byte-for-byte download through the session. Public `tests/test.cjs` pins the CSP string, the five same-origin requests, `accept` and `multiple`, and asserts at source level that only a `.csv` name is read as text and that the bytes are chunked into base64. |
 
-**Outstanding:** the deployed function `pf` does not serve the route until it is redeployed from the
-owner's PC (`DEPLOY.md` §10.1 there, `TASKS.md` O-24). Until then the published page answers a non-CSV
-upload with the server's own 404 wording — the function needs its next deployment — and a CSV export
-still imports.
+**Unlinked documents (live behaviour, 2027-01-01).** A document whose account is not in the owner's
+ledger register is stored **unlinked** rather than refused: `accountKey: null`,
+`parseStatus: 'needs_review'`, and `reviewReason` naming the account and what to do —
+`"<Account> is not registered yet — register it in Upload, then import <file>"`. Nothing is imported
+from it. A CSV statement is typed from the layout the recogniser actually read
+(`file.layout.id`), so a file whose name carries no cue word is still `bank_statement` when its header
+says so.
+
+**Live since 2027-01-01:** the deployed function `pf` serves the route — `supabase functions list`
+shows it ACTIVE at **version 28** — and the whole path was probed against the owner's own ledger
+(33 checks, `ALL OK`, exit 0) with the ledger byte-identical before and after; record in private
+`HANDOVER.md` §0.11.1 and `DEPLOY.md` §10.8. From that date **no synthetic financial row is written to
+the live ledger**: live verification is read-only and the write paths are proven on an isolated or
+disposable database (`TASKS.md` O-27).
