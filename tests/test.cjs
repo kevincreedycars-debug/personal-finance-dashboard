@@ -123,7 +123,11 @@ for(const f of ['index.html','assets/cloud.js','assets/site.css','assets/app.js'
 assert.equal(await p.locator('#doc-search').textContent(),'Search library')
 for(const id of ['doc-body','coverage-body','mailbox-body','income-body','business-body','device-body','monthly-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No document, inbox, payslip, device or month is rendered while signed out')
 assert.equal(await p.evaluate(()=>localStorage.getItem('pf-live-session-v1')),null)
-for(const id of ['ov-tiles','budget-live-body','tx-body','accounts-body','worth-body','subs-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No financial record is rendered while signed out')
+for(const id of ['ov-tiles','ov-actions','ov-baseline','ov-projections','budget-live-body','tx-body','accounts-body','worth-body','subs-body'])assert.equal(await p.locator('#'+id+' *').count(),0,'No financial record is rendered while signed out')
+// The action centre, the opening baseline and the projections (O-26) are containers in the shell: the
+// plain list of gaps they replaced is gone, and nothing is rendered into them before a session exists.
+assert.equal(await p.locator('#ov-gaps').count(),0,'The plain list of gaps has been replaced by the action centre')
+assert.equal(await p.locator('#ov-actions, #ov-baseline, #ov-projections').count(),3,'The three O-26 containers are in the published shell')
 await fits()
 // The synthetic demo, the in-tab reader, the system map and the progress register live in the
 // folded development section below the dashboard; nothing in it needs a server.

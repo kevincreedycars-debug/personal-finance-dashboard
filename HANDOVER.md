@@ -99,6 +99,39 @@ checks`, exit 0. Private `npm test` exit 0 (21 suites); public `npm test` exit 0
 private `HANDOVER.md` §0.12, `DEPLOY.md` §10.9; the suite is described in `ARCHITECTURE.md`. Next:
 O-26 — the remaining January 2027 directive items.
 
+**v0.23.0 (2027-01-02):** the January directives are on the page (O-26 DONE). Private engine: new
+`engine/baseline.mjs` (`monthBaseline`, `nextMonthStart` — the position at a date, `reconciled` only when
+every account is stated on that date, otherwise `partial` with each account's coverage gap in days),
+new `engine/plan.mjs` (`budgetPlan`, `PLAN` — the Farnborough Budget read as a plan: daily and monthly
+allocations, shared bills, caps with the date each takes effect and the label it was set under, totals
+and the gap against income before and after saving), new `engine/projections.mjs` (`incomeProjection`
+against the income the owner directed with the difference named, `savingsProjection` two ways and never
+blended, `setAside` holding a wedding and a honeymoon apart with **no amount**), `engine/decline.mjs`
+`exceptionalSpend`, `db/store.mjs` `currentLiabilities` / `budgetLinesOn`, private `tests/o26.test.cjs`;
+`server/app.mjs` `stateFor` now carries `plan`, `baseline` and `projections` and gives each cap
+`effectiveFrom` and `label`. The function was redeployed through the credential runner and read back
+live, read-only: `plan`, `baseline` and `projections` present, the baseline `partial` with the card's
+dated hand-recorded balance and the bank statement's eight-day gap named, caps carrying their dates.
+Public page: **`#ov-gaps` is gone**, replaced by `#ov-actions` (the action centre — a checklist of what
+the data cannot yet state, what would close it, and a tick quoting the figures that closed it),
+`#ov-baseline` (the position at the baseline date, the account table behind it, and the owner's own
+net-worth sheet quoted beside it with the difference named `unreconciled`) and `#ov-projections` (income
+against the directed figure, the observed months, exceptional spend, both savings projections side by
+side, the wedding and honeymoon held apart); the Budget page reads the plan (`renderPlan`), shows a
+`CAPS START <date>` banner when no cap is in force for the month on screen, and prints each cap's start
+date; the accounts table gained a **Recorded balance** column with a hint naming any balance recorded by
+hand that is dated after the last statement; the empty inbox table states the consent order and the
+06:00 UK schedule. `docs/assets/site.css` carries the checklist styles; `tests/test.cjs` asserts the
+three containers exist and `#ov-gaps` does not; the asset request list, the CSP string, the five
+same-origin requests and the golden figures are unchanged. **No owner figure is restated here or in any
+tracked file** — the card balance and the four caps live in the live ledger only (`AGENTS.md` §3 rule 1).
+Private `npm test` exit 0; public `npm test` PASS; an offline probe of the published page against the
+saved payload rendered every new block with `ERRORS: none`, 7 open and 1 done action lines and 13 tables.
+Genuine gaps unchanged and now named on the page itself: no December 2026 card close, the sheet's own
+net worth differing from the ledger's, no stated wedding or honeymoon amount, and B-09 — the owner's
+one-time Gmail / Outlook consent, which is the one step no code can take. Full record: `ARCHITECTURE.md`
+§8.4, private `HANDOVER.md` §0.13.
+
 
 ## 1. Where things are
 
@@ -304,6 +337,14 @@ Live site: https://kevincreedycars-debug.github.io/personal-finance-dashboard/ �
 Then read `AGENTS.md` for the operating rules, `TASKS.md` for open work and blockers, and `ROADMAP.md` for the current milestone's acceptance criteria. Update this file at the end of every milestone.
 
 ## 6. Recommended next action
+
+**First, the one step only the owner can take (B-09):** sign in to the published dashboard, open
+**Financial Documents → Inbox connections**, press **Connect Gmail** and **Connect Outlook / Hotmail /
+Live**, finish each one-time read-only sign-in on the n8n credential screen it opens, then press
+**Scan now**. Nothing is read from either mailbox until that consent is given; the first scan covers the
+last 24 months of attachments and the daily 06:00 UK run takes over afterwards. The **action centre** at
+the top of the Overview (`#ov-actions`) lists this and every other open item with the smallest action
+that would close it.
 
 1. **Check the public page with your own exports first** (zero risk, nothing stored): open https://kevincreedycars-debug.github.io/personal-finance-dashboard/, choose your Amex `activity (N).csv` and the bank export together in **Statement files** and press **Check statements**. Read the per-file summary — layout and evidence, account, period, balances, outcome — and report any refusal or misreading verbatim (no amounts): a refusal or a wrong figure there is a defect to fix against a synthetic fixture, and the same read is the evidence B-04 needs. The card export asks once for its opening balance in pennies (it carries no running balance); the bank export reads its own from the running balance. After confirming, type a monthly limit beside a spending category in **Budget versus actual** — the table and the fourth chart redraw at once, and a refused entry (`-5`) changes nothing. Reload and the rows and the limits are gone, as the page says.
 2. **Set the owner password and sign in.** Open https://ykqwbtfcvvnzfyrvctsc.supabase.co/functions/v1/pf/ (the Pages page's **Open the owner dashboard →** button leads there). In **Set or change your password** enter the owner address, a one-time code and a password of at least 10 characters, then sign in with email and password. The code comes from **Send one-time code** (emailed by Supabase Auth) or from the operator's one-time setup code (`tools/set-owner-password.cjs` in the private repository: 30 minutes, single use, five attempts) when mail is slow. Changing the password signs out every browser; **Sign out everywhere** revokes every live session.

@@ -2,6 +2,75 @@
 
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
+## v0.23.0 · 2027-01-02 · The January 2027 directives on the page: baseline, plan, projections, action centre (O-26)
+
+The January directives were engine work first; this is the version that puts them in front of the owner.
+The page now says what the ledger can be read as at a date, what the Farnborough Budget sheet allocates,
+what income and saving would look like from here, and — in a checklist instead of a paragraph of gaps —
+what the data still cannot state. Nothing was invented to fill a hole: a figure that cannot be derived is
+still shown as missing, and the two savings projections are shown side by side and never averaged.
+
+Added (private):
+- **`engine/baseline.mjs`** — `monthBaseline(ledger, date)` reads the position at a date: every account's
+  latest known balance with its own date, assets, amount owed, net worth, and a status of `reconciled`
+  only when every account is stated on the date itself, otherwise `partial` with each account's coverage
+  gap spelled out in days. A balance the owner recorded by hand is a dated balance like any other and is
+  never treated as a statement.
+- **`engine/plan.mjs`** — `budgetPlan` reads the budget sheet as a plan rather than a set of limits: daily
+  and monthly allocations per line, the shared bills, the caps with the date each takes effect and the
+  label it was set under, totals for income, spending, saving, debt and duplicate cover, the committed and
+  allocated totals, and the gap against income both before and after saving. A cap that is not in force for
+  the month in question is not compared with anything.
+- **`engine/projections.mjs`** — `incomeProjection` compares the annual income the owner directed with the
+  income the sheet states and names the difference as its own figure; `savingsProjection` gives the same
+  window two ways (the observed run rate net of one-off spend, and from the observed saving rate) with the
+  median month, the months under water and the one-off total quoted; `projections` also carries the
+  sheet-stated saving and a `setAside` block that holds the wedding and the honeymoon apart with **no**
+  amount, because neither the sheet nor the ledger states one.
+- **`engine/decline.mjs` `exceptionalSpend`** — one-off and exceptional months separated from the ordinary
+  run rate, with the percentage of the window they account for.
+- `db/store.mjs` `currentLiabilities` and `budgetLinesOn`; barrel exports; private `tests/o26.test.cjs`.
+- **`server/app.mjs` `stateFor`** now carries `plan`, `baseline` and `projections`, and each budget cap
+  with `effectiveFrom` and `label` so the page can say when a cap starts and where it came from.
+
+Changed (public page):
+- **`#ov-gaps` is gone.** It is replaced by `#ov-actions` (the action centre), `#ov-baseline` and
+  `#ov-projections`.
+- **The action centre is a checklist**, derived from the payload: each line is what the data cannot yet
+  state, what would close it, and whether it is done — a ticked line quotes the figures that closed it, an
+  open line names the smallest action that would. The median-month line quotes both savings projections
+  rather than picking one, and the cap line says from which date the comparison runs.
+- **The baseline card** states the position at the baseline date with the partial/reconciled label, the
+  account table behind it, and the owner's own net-worth sheet quoted beside it with the difference named
+  as unreconciled rather than explained away.
+- **The projections card** shows income against the directed annual figure, the observed-month table, the
+  exceptional-spend table, the savings projections side by side, and the wedding and honeymoon held apart
+  as "no amount stated".
+- **The Budget page reads the plan** (`renderPlan`, called from `renderBudget`): plan totals, the D/M
+  allocation table, shared bills, caps with the lines each is built from, a note where no cap exists for a
+  category, and every line of the sheet behind a folded *details*.
+- **A `CAPS START <date>` banner** appears on the Budget page when caps exist but none is in force for the
+  month on screen, and the budget-versus-actual chart carries the matching hint; each cap line prints the
+  date it starts.
+- **The accounts table gained a "Recorded balance" column**, with a hint naming any balance the owner
+  recorded by hand that is dated after the last statement — the card balance at the baseline date is
+  therefore visible and explained without pretending a statement exists.
+- The empty inbox table now states the consent order plainly: nothing is read from mail until the owner's
+  one-time sign-in is finished, the first **Scan now** reads the last 24 months of attachments, the daily
+  06:00 UK run takes over after that, and attachments only are read.
+- `docs/assets/site.css`: the checklist styles (`.check`, `.mark`, `li.open` / `li.done`) and the three new
+  card headers.
+
+Verified:
+- Private `npm test` exit 0 with `tests/o26.test.cjs` and the updated `stateFor` budget-shape assertion;
+  the function redeployed through the credential runner and read back live — `plan`, `baseline` and
+  `projections` present, the baseline `partial` with the card's dated manual balance and the bank
+  statement's eight-day gap named, caps carrying `effectiveFrom` and `label`.
+- Public `npm test` PASS: `tests/test.cjs` asserts the three containers exist, `#ov-gaps` does not, and the
+  asset request list, CSP and golden figures are unchanged.
+- An offline probe of the published page against the saved payload rendered every new block with
+  `ERRORS: none`, 7 open and 1 done action lines, and 13 tables.
+
 ## v0.22.1 · 2027-01-02 · The statement write path proven on a disposable PostgreSQL (O-27)
 
 The 2027-01-01 rule keeps the owner's live ledger read-only for verification, so the write paths had

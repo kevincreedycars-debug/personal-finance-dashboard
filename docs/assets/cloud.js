@@ -120,7 +120,7 @@ function showError(error){
 function endSession(message){
  session=null;state=null;upload=null;devices=null
  store.clear()
- for(const id of ['ov-banner','ov-tiles','ov-gaps','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','review-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body'])clear($(id))
+ for(const id of ['ov-banner','ov-tiles','ov-actions','ov-baseline','ov-projections','ov-charts','budget-live-body','tx-body','accounts-body','worth-body','subs-body','monthly-body','review-body','cloud-files-list','doc-body','coverage-body','mailbox-body','income-body','business-body','device-body'])clear($(id))
  docList=null
  monthPick=null
  reviewPick=null
@@ -223,8 +223,11 @@ function renderOverview(){
  const s=state,r=s.reports,bm=s.budgetMonth,t=s.totals
  const banner=clear($('ov-banner'))
  const budgetLine=make('p','banner')
+ const firstCap=s.budget&&s.budget.length?s.budget.map(b=>b.effectiveFrom).filter(Boolean).sort()[0]:null
  if(!bm.rows.length||!bm.monthlyTotal){
-  budgetLine.textContent='NO BUDGET SET YET · no monthly limit is set, so there is nothing to compare '+money(bm.actualTotal)+' of spending this month against. Set your limits in Budget.'
+  budgetLine.textContent=firstCap&&firstCap>bm.to
+   ?'BUDGET STARTS '+firstCap+' · no monthly limit is in force for '+bm.from+' → '+bm.to+', so there is nothing to compare '+money(bm.actualTotal)+' of spending against yet. Your '+s.budget.length+' cap(s) begin on '+firstCap+'.'
+   :'NO BUDGET SET YET · no monthly limit is set, so there is nothing to compare '+money(bm.actualTotal)+' of spending this month against. Set your limits in Budget.'
  }else if(bm.actualTotal>bm.monthlyTotal){
   budgetLine.className='banner over'
   budgetLine.textContent='OVER BUDGET · '+money(bm.actualTotal)+' spent so far this month against a monthly budget of '+money(bm.monthlyTotal)+' — '+money(bm.actualTotal-bm.monthlyTotal)+' over.'
@@ -246,7 +249,7 @@ function renderOverview(){
  tile(grid,'Current cash balance',money(t.assets),unknownNote)
  tile(grid,'Total savings',money(r.lifetime.net),'income less spending, '+r.lifetime.from+' → '+r.lifetime.to)
  tile(grid,'Outstanding credit card debt',money(t.owed),t.cardOwed||t.recordedOwed?'card accounts and recorded liabilities':'none stated')
- tile(grid,'Current net worth',money(t.netWorth),unknown.length||s.coverage.behind.length?'partial — see the gaps below':'as at '+s.coverage.to)
+ tile(grid,'Current net worth',money(t.netWorth),unknown.length||s.coverage.behind.length?'partial — see the action centre below':'as at '+s.coverage.to)
  tile(grid,'Income · '+r.period.label,money(r.period.income),r.period.from+' → '+r.period.to)
  tile(grid,'Expenditure · '+r.period.label,money(r.period.spend),r.period.from+' → '+r.period.to)
  tile(grid,'Net savings · '+r.period.label,money(r.period.net),'income less expenditure')
@@ -255,16 +258,175 @@ function renderOverview(){
  tile(grid,'Amount saved this month',money(r.month.net),r.month.from+' → '+r.month.to)
  tile(grid,'Spent this month',money(bm.actualTotal),bm.from+' → '+bm.to)
  tile(grid,'Monthly budget',bm.monthlyTotal?money(bm.monthlyTotal):'none set',bm.rows.length+' categor'+(bm.rows.length===1?'y':'ies')+' with a limit')
- const gaps=clear($('ov-gaps'))
- if(s.gaps.length){
-  const box=make('div','banner over')
-  box.append(make('b','','Missing or incomplete data, named rather than hidden:'))
-  const ul=make('ul')
-  for(const g of s.gaps)ul.append(make('li','',g))
-  box.append(ul)
-  gaps.append(box)
- }
+ renderActions()
+ renderBaseline()
+ renderProjections()
  renderCharts()
+}
+
+// The action centre, replacing the plain list of gaps (O-26): what this dashboard cannot yet state,
+// each line named with the one thing that closes it. Every item is derived from the function's own
+// payload — the baseline's components, the plan against its stated income, the ledger's own complete
+// months, the inbox register and the review queue. An item is ticked only when that payload says it
+// is closed; nothing is ticked because the page assumes it, and no figure is invented to close one.
+function actionItems(){
+ const s=state,b=s.baseline,p=s.projections,plan=s.plan,out=[]
+ const add=(open,title,detail)=>out.push({open:Boolean(open),title,detail})
+ if(b){
+  const late=b.components.filter(c=>c.balance!==null&&!c.verified)
+  if(b.status==='reconciled')add(false,b.label+' baseline is reconciled','every registered account and liability is stated on '+b.cutoff+' or later, so '+b.opensOn+' opens on verified figures')
+  for(const c of b.unknown)add(true,'State a balance for '+c.name+' ('+c.key+')','no statement closing, manual balance or opening states a figure for it, so it counts as nothing in the '+b.label+' baseline — record it under Accounts')
+  for(const c of late)add(true,c.name+' is last stated on '+c.asOf,c.daysBefore+' day(s) before '+b.opensOn+' are uncovered: import a statement or record a balance dated '+b.cutoff+' or later')
+  if(b.sheet&&b.sheet.difference)add(true,'Your net-worth sheet closes '+b.sheet.label+' at '+money(b.sheet.closing)+' and this dashboard reads '+(b.netWorth===null?'unknown':money(b.netWorth)),'a difference of '+money(Math.abs(b.sheet.difference))+' is unreconciled: the sheet counts balances this dashboard does not read, and neither figure is corrected to match the other')
+  else if(!b.sheet)add(true,'Your net-worth sheet states no figure for the month ending '+b.cutoff,'so the '+b.label+' baseline is not reconciled against it')
+ }
+ if(plan&&plan.totals){
+  const t=plan.totals
+  if(plan.lines.length)add(false,plan.lines.length+' monthly spending cap'+(plan.lines.length===1?'':'s')+' set from '+plan.effectiveFrom,'taken from the '+plan.source+'; the actual beside each is the ledger’s own categorised spending, never a repayment and never income. Nothing is compared before that date')
+  else add(true,'No monthly spending cap is set yet','the '+plan.source+' states spending but no cap has been taken from it — set them under Budget')
+  if(t.gap<0)add(true,'The plan sets aside '+money(t.allocated)+' a month against stated income of '+money(t.income),money(-t.gap)+' a month more than the sheet states income (spending '+money(t.spending)+', debt '+money(t.debt)+', saving '+money(t.saving)+'). Carried exactly as stated: nothing trimmed, moved or dropped to make it balance')
+  if(plan.caps.Dining===undefined)add(true,'The sheet states no dining allocation','no dining cap is set and none is derived: a discretionary dining limit is yours to set under Budget if you want one')
+ }
+ if(p&&p.savings&&p.savings.observed){
+  const o=p.savings.observed,fr=p.savings.fromRunRate,byRate=p.savings.fromRate
+  if(o.medianNet<0)add(true,'The '+o.window.months+' complete month(s) in the ledger ('+o.window.from+' → '+o.window.to+') left a median month of '+money(o.medianNet),'income '+money(o.medianIncome)+' against spending '+money(o.medianSpend)+', '+o.monthsUnder+' of them spending more than they received. On '+money(p.income.base.annual)+' a year the normal-spend projection leaves '+money(fr.monthly)+' a month and the observed-rate projection '+(byRate?money(byRate.monthly)+' a month':'nothing measurable')+' — both shown as measured, neither trimmed to change that')
+ }
+ if(p&&p.setAside&&p.setAside.wedding===null&&p.setAside.honeymoon===null)
+  add(true,'State an amount and a date for the wedding and the honeymoon','neither the budget sheet nor the ledger states either figure, so neither is given one: both are held apart from general saving until you do')
+ if(s.mailboxes&&s.mailboxes.length){
+  const waiting=s.mailboxes.filter(m=>m.status!=='connected')
+  for(const m of waiting)add(true,m.label+' ('+m.provider+') has not completed its consent','the inbox is registered but no scan may read it yet: finish the one-time authorisation in n8n, then press Scan now')
+  if(!waiting.length)add(false,s.mailboxes.length+' inbox(es) authorised for the daily scan','attachments only, at 06:00 UK time; nothing in your mail is changed')
+ }else add(true,'Connect an inbox so statements and bills collect themselves','press Connect Gmail or Connect Outlook / Hotmail / Live under Financial Documents, then complete the one-time read-only consent in n8n — nothing is read from your mail until you do')
+ if(s.review&&s.review.length)add(true,s.review.length+' item(s) waiting for a person','the review queue names each one: '+s.review.slice(0,3).map(r=>r.subject).join(' · '))
+ return out
+}
+
+
+function renderActions(){
+ const box=clear($('ov-actions'))
+ if(!box)return
+ const items=actionItems()
+ if(!items.length)return
+ const open=items.filter(i=>i.open).length
+ const card=make('article')
+ card.append(make('h2','','Action centre'))
+ para(card,'What this dashboard cannot yet state, named rather than hidden — '+open+' open of '+items.length+'. Every line comes from your own stored figures, and each one is ticked only when that data closes it.','hint')
+ const ul=make('ul','check')
+ for(const i of items){
+  const li=make('li',i.open?'open':'done')
+  li.append(make('span','mark',i.open?'☐':'☑'))
+  const body=make('span')
+  body.append(make('b','',i.title),make('br'),make('small','',i.detail))
+  li.append(body)
+  ul.append(li)
+ }
+ card.append(ul)
+ box.append(card)
+}
+
+// The month's opening baseline (O-26): where the position stands on the first day of the month now
+// starting, read from statement closings, manual balances and recorded liabilities that are dated on
+// the day before that opening or later. Anything older leaves the days between it and the opening
+// uncovered and is named with how many; an account nobody has stated counts as nothing and is never
+// turned into zero. The owner's own net-worth sheet is quoted beside it and any difference is named.
+function renderBaseline(){
+ const s=state,b=s.baseline,box=clear($('ov-baseline'))
+ if(!box)return
+ if(!b){para(box,'The dashboard service returned no baseline for the month now starting.','hint');return}
+ const card=make('article')
+ card.append(make('h2','','The '+b.label+' baseline'))
+ para(card,'Where your position opens on '+b.opensOn+'. A figure counts only when a statement closing, a manual balance or a recorded liability is dated '+b.cutoff+' or later; a figure older than that leaves the days between it and the opening uncovered, and an account nobody has stated is unknown — counted as nothing, never as zero.','hint')
+ const grid=make('div','tiles');card.append(grid)
+ const late=b.components.filter(c=>c.balance!==null&&!c.verified)
+ tile(grid,'Baseline status',b.status==='reconciled'?'reconciled':'partial',
+  b.status==='reconciled'?'every component is stated on '+b.cutoff+' or later':b.unknown.length+' unknown · '+late.length+' dated earlier than '+b.cutoff)
+ tile(grid,'Baseline cash',money(b.assets),'the cash accounts you have registered')
+ tile(grid,'Baseline owed',money(b.owed),'card accounts and recorded liabilities')
+ tile(grid,'Baseline net worth',b.netWorth===null?'unknown':money(b.netWorth),'opens '+b.opensOn+' · '+(b.status==='reconciled'?'reconciled':'partial, not a reconciled total'))
+ table(card,['Component','Side','Balance','As at','From','Verified against '+b.cutoff],b.components.map(c=>[
+  c.name+' · '+c.key,
+  c.side==='liability'?'liability':'asset',
+  c.balance===null?'unknown':money(c.balance),
+  c.asOf||'—',
+  c.source||'—',
+  c.balance===null?'unknown':(c.verified?'yes':(c.daysBefore===null?'no date stated':'no · '+c.daysBefore+' day(s) uncovered'))
+ ]))
+ const sh=b.sheet
+ card.append(make('h3','','Your own net-worth sheet, quoted beside it'))
+ if(sh){
+  const wrap=make('div');card.append(wrap)
+  kv(wrap,'Sheet month',sh.label+' · as at '+sh.asOf)
+  kv(wrap,'Opening → closing',money(sh.opening)+' → '+money(sh.closing))
+  kv(wrap,'Change the sheet states',(sh.change>=0?'+':'')+money(sh.change))
+  kv(wrap,'This baseline',b.netWorth===null?'unknown':money(b.netWorth))
+  if(sh.difference)para(wrap,'The two differ by '+money(Math.abs(sh.difference))+' and that difference is unreconciled: the sheet counts balances this dashboard does not read, and neither figure is corrected to match the other.','hint')
+  else para(wrap,'The two agree to the penny.','hint')
+ }else para(card,'Your net-worth sheet states no figure for the month that closes on '+b.cutoff+', so the baseline is not reconciled against it.','hint')
+ if(b.notes&&b.notes.length){
+  const more=make('details')
+  more.append(make('summary','','Every note behind this baseline · '+b.notes.length))
+  const ul=make('ul');for(const n of b.notes)ul.append(make('li','',n))
+  more.append(ul);card.append(more)
+ }
+ box.append(card)
+}
+
+// What the owner's own figures say about the months ahead (O-26): the directed income converted once,
+// what the ledger's own complete months say a month leaves, the exceptional part of that spending kept
+// apart, and a wedding or honeymoon bucket with no amount invented for it. The two savings figures
+// rest on different facts and are shown side by side — never averaged, never blended — and nothing is
+// annualised into a promise.
+function renderProjections(){
+ const s=state,p=s.projections,box=clear($('ov-projections'))
+ if(!box)return
+ if(!p){para(box,'The dashboard service returned no projections.','hint');return}
+ const card=make('article')
+ card.append(make('h2','','Projections · income and saving'))
+ para(card,'What your own figures say about the months ahead, and nothing more. Every figure carries the window it was measured over; the two savings projections rest on different facts and are shown side by side, never averaged.','hint')
+ const grid=make('div','tiles');card.append(grid)
+ const inc=p.income,sv=p.savings
+ tile(grid,'Income directed by you',money(inc.base.annual)+' a year',money(inc.base.monthly)+' a month · '+money(inc.base.weekly)+' a week · a month taken as one twelfth of the year, rounded to the penny')
+ if(inc.stated)tile(grid,'Income the budget sheet states',money(inc.stated.monthly)+' a month','D '+money(inc.stated.d)+' · M '+money(inc.stated.m)+' · '+money(inc.stated.annual)+' a year, quoted as stated — '+(inc.difference?(inc.difference<0?'the sheet states ':'your directed figure is ')+money(Math.abs(inc.difference))+' a year the larger':'the same as the directed figure to the penny')+', and neither is corrected to match the other')
+ else tile(grid,'Income the budget sheet states','not stated','the household budget spreadsheet has not been imported')
+ if(sv.window){
+  tile(grid,'Saving at the normal-spend run rate',money(sv.fromRunRate.monthly)+' a month',money(sv.fromRunRate.annual)+' a year · the median normal month spends '+money(sv.fromRunRate.runRate)+', exceptional payments taken out')
+  tile(grid,'Saving at the observed rate',sv.fromRate?money(sv.fromRate.monthly)+' a month':'not measurable',sv.fromRate?sv.fromRate.rate+'% of the directed income · '+money(sv.fromRate.annual)+' a year':'no complete month in the ledger states a rate')
+ }else tile(grid,'Saving projected','not yet','no complete month is in the ledger yet: the projection waits for one month whose statements cover it from the first day to the last')
+ if(sv.statedSaving)tile(grid,'Saving the budget sheet sets aside',money(sv.statedSaving.total)+' a month','D '+money(sv.statedSaving.d)+' · M '+money(sv.statedSaving.m)+' — carried as stated and used in neither projection')
+ if(sv.observed){
+  const o=sv.observed,wrap=make('div');card.append(wrap)
+  wrap.append(make('h3','','The ledger’s own complete months · '+o.window.from+' → '+o.window.to+' · '+o.window.months+' month(s)'))
+  para(wrap,'A month the statements only half cover is left out of every figure here: a part month is not a month. Nothing in this block is estimated from a month that is missing.','hint')
+  kv(wrap,'Median month · income',money(o.medianIncome))
+  kv(wrap,'Median month · spending',money(o.medianSpend))
+  kv(wrap,'Median month · left',money(o.medianNet))
+  kv(wrap,'Median savings rate',o.medianRate===null?'not measurable':o.medianRate+'%')
+  kv(wrap,'Median exceptional payment in a month',money(o.medianOneOff))
+  kv(wrap,'Months that spent more than they received',o.monthsUnder+' of '+o.window.months)
+ }
+ const ex=p.exceptional
+ if(ex&&ex.months&&ex.months.length&&ex.totals){
+  const wrap=make('div');card.append(wrap)
+  wrap.append(make('h3','','Exceptional expenditure · a description seen in one month only'))
+  para(wrap,'Measured over '+ex.window.from+' → '+ex.window.to+': '+money(ex.totals.oneOff)+' of '+money(ex.totals.spend)+' spending in the window was exceptional. Kept apart so a one-off payment does not read as a monthly habit; nothing is removed from any total to get there.','hint')
+  table(wrap,['Month','Exceptional','Share of that month’s spending'],ex.months.map(m=>[m.label,money(m.oneOff),m.share===null?'—':m.share+'%']))
+ }
+ const sa=p.setAside
+ if(sa){
+  const wrap=make('div');card.append(wrap)
+  wrap.append(make('h3','','Held apart · wedding and honeymoon'))
+  kv(wrap,'Wedding',sa.wedding===null?'no amount stated':money(sa.wedding))
+  kv(wrap,'Honeymoon',sa.honeymoon===null?'no amount stated':money(sa.honeymoon))
+  para(wrap,sa.note,'hint')
+ }
+ if(p.notes&&p.notes.length){
+  const more=make('details')
+  more.append(make('summary','','Every note behind these projections · '+p.notes.length))
+  const ul=make('ul');for(const n of p.notes)ul.append(make('li','',n))
+  more.append(ul);card.append(more)
+ }
+ box.append(card)
 }
 
 function renderCharts(){
@@ -294,7 +456,12 @@ function renderCharts(){
  card.append(cats)
  const bud=make('div','chart')
  bud.append(make('h3','','Budget versus actual · month to date '+bm.from+' → '+bm.to))
- if(!bm.rows.length)para(bud,'No category budget set yet — set a monthly limit in Budget.','hint')
+ if(!bm.rows.length){
+  const firstCap=s.budget&&s.budget.length?s.budget.map(b=>b.effectiveFrom).filter(Boolean).sort()[0]:null
+  para(bud,firstCap&&firstCap>bm.to
+   ?'No monthly limit is in force for '+bm.from+' → '+bm.to+' — your '+s.budget.length+' cap(s) start on '+firstCap+', so the first month they compare against is '+firstCap.slice(0,7)+'.'
+   :'No category budget set yet — set a monthly limit in Budget.','hint')
+ }
  for(const line of bm.rows){
   const over=line.actual>line.monthly
   kv(bud,line.category+' · '+money(line.actual)+' of '+money(line.monthly),over?'over '+money(-line.variance):'left '+money(line.variance))
@@ -314,6 +481,14 @@ async function setBudget(category,inp){
 }
 function renderBudget(){
  const s=state,b=clear($('budget-live-body')),bm=s.budgetMonth
+ // A cap dated after the month on screen has nothing to compare yet: the date it takes effect is
+ // stated rather than the page claiming no budget is set at all (O-26).
+ const ahead=s.plan&&s.plan.spending&&s.plan.spending.length?s.plan:null
+ if(!s.budget.length&&ahead&&ahead.effectiveFrom>bm.to){
+  const note=make('p','banner')
+  note.textContent='CAPS START '+ahead.effectiveFrom+' · no limit is in force for '+bm.from+' → '+bm.to+'. Your '+ahead.spending.length+' monthly cap(s) from the '+ahead.source+' take effect on '+ahead.effectiveFrom+': '+ahead.spending.map(c=>c.category+' '+money(c.amount)).join(' · ')+'.'
+  b.append(note)
+ }
  const grid=make('div','tiles');b.append(grid)
  tile(grid,'Overall monthly limit · '+bm.rows.length+' set',bm.rows.length?money(bm.monthlyTotal):'—')
  tile(grid,'Spent this month ('+bm.from+' → '+bm.to+')',money(bm.actualTotal))
@@ -331,6 +506,7 @@ function renderBudget(){
   top.append(label,inp);box.append(top)
   if(line){
    const over=actual>line.monthly
+   kv(box,'Limit',money(line.monthly)+' a month'+(line.effectiveFrom?' · from '+line.effectiveFrom:''))
    kv(box,'Spent this month',money(actual))
    kv(box,over?'OVER':'LEFT',money(Math.abs(line.monthly-actual)))
    bar(box,actual,Math.max(line.monthly,actual,1),category+' budget',over?'over':'')
@@ -340,6 +516,7 @@ function renderBudget(){
   }
   b.append(box)
  }
+ renderPlan(b)
  b.append(make('h3','','Household budget · Farnborough Budget spreadsheet'))
  para(b,'Combined household targets, imported exactly as the spreadsheet states them and kept separate from your personal figures above. Nothing here is recalculated into your personal budget.','hint')
  const household=s.historical&&s.historical.budget
@@ -352,6 +529,53 @@ function renderBudget(){
   if(section.statedTotal&&section.statedTotal.amount!==section.itemsTotal)
    para(block,'The sheet’s stated total differs from its own items by '+money(section.statedTotal.amount-section.itemsTotal)+' — kept as stated.','hint')
   b.append(block)
+ }
+}
+
+// The household budget read as a plan (O-26): every stated line gathered under the categories spending
+// is recorded in, the savings and repayment lines kept out of every cap because neither is spending, a
+// line another block already states named rather than counted twice, and the plan's own gap against
+// the income the sheet states reported as a gap. Nothing is estimated and no line is moved.
+function renderPlan(parent){
+ const plan=state.plan
+ if(!plan||!plan.sections.length)return
+ const wrap=make('div');parent.append(wrap)
+ wrap.append(make('h3','','The plan · '+plan.source+' read as caps and allocations'))
+ para(wrap,'The sheet’s own lines, gathered under the categories spending is recorded in, from '+plan.effectiveFrom+'. The plan is reported exactly as the sheet states it: where it does not balance against its own income the gap is named and nothing is trimmed, moved or dropped to make it close.','hint')
+ const t=plan.totals,a=plan.allocations,shared=a&&a.shared
+ const grid=make('div','tiles');wrap.append(grid)
+ tile(grid,'Stated household income',money(t.income),'a month, exactly as the sheet states it')
+ tile(grid,'Committed a month',money(t.committed),'spending '+money(t.spending)+' + debt repayments '+money(t.debt))
+ tile(grid,'Set aside for saving',money(t.saving),'a saving is income kept, not spending: never a cap')
+ tile(grid,'Allocated in all',money(t.allocated),t.gap<0?'over the stated income by '+money(-t.gap)+' a month':'leaving '+money(t.gap)+' of the stated income unallocated')
+ if(a){
+  table(wrap,['Allocation','D','M'],[
+   ['Income',money(a.d.income),money(a.m.income)],
+   ['Food',money(a.d.food),money(a.m.food)],
+   ['Savings',money(a.d.savings),money(a.m.savings)],
+   ['Personal spending',a.d.personal===null?'not stated':money(a.d.personal),a.m.personal===null?'not stated':money(a.m.personal)]
+  ])
+  kv(wrap,'Shared bills',money(shared.bills)+(shared.each!==null?' · '+shared.splitLabel+' '+money(shared.each)+' each':' · no split stated on the sheet'))
+ }
+ const caps=plan.spending||[]
+ if(caps.length){
+  wrap.append(make('h3','','Monthly caps the sheet states · in force from '+plan.effectiveFrom))
+  table(wrap,['Cap','A month','The lines it is made of'],caps.map(c=>[c.category,money(c.amount),c.items.map(i=>i.label+' '+money(i.amount)).join(' · ')]))
+  const none=plan.capOrder.filter(c=>plan.caps[c]===undefined)
+  if(none.length)para(wrap,'No cap is set for '+none.join(', ')+': the sheet states no such line and none is derived. A discretionary limit there is yours to set above.','hint')
+ }
+ if(plan.notes&&plan.notes.length){
+  const more=make('details');more.append(make('summary','','Every note behind the plan · '+plan.notes.length))
+  const ul=make('ul');for(const n of plan.notes)ul.append(make('li','',n))
+  more.append(ul);wrap.append(more)
+ }
+ const rows=[]
+ for(const sec of plan.sections)for(const i of sec.items)
+  rows.push([sec.name,i.label,money(i.amount),i.bucket==='spend'?(i.category||'spending'):i.bucket,i.why])
+ if(rows.length){
+  const more=make('details');more.append(make('summary','','Every stated line, and which bucket it was put in · '+rows.length+' line(s)'))
+  table(more,['Block on the sheet','Line','Amount','Bucket','Why'],rows)
+  wrap.append(more)
  }
 }
 
@@ -384,15 +608,20 @@ async function applyCategory(r,category,learn){
 function renderAccounts(){
  const s=state,body=clear($('accounts-body'))
  if(!s.accounts.length)para(body,'No account is registered yet. Register one below or upload a statement.','hint')
- table(body,['Account','Kind','Balance','From','As at','Last updated','Opening'],s.accounts.map(a=>[
+ table(body,['Account','Kind','Balance at '+s.coverage.to,'From','As at','Recorded balance','Last updated','Opening'],s.accounts.map(a=>[
   a.name+' · '+a.key,
   a.kind==='liability'?'card / liability':'cash',
   a.at?money(a.at.balance):'unknown',
   a.at?a.at.source:'—',
   a.at?a.at.asOf:'—',
+  a.manual?money(a.manual.balance)+' at '+a.manual.asOf:'—',
   a.lastImport?String(a.lastImport).slice(0,10):'—',
   (a.openingKnown?money(a.opening):'unknown')+' on '+a.openingDate
  ]))
+ // A balance recorded after the ledger's last statement is not used for the figure above — it is
+ // dated later — so it is shown beside it and named, and it is the figure the baseline reads.
+ const ahead=s.accounts.filter(a=>a.manual&&(!a.at||a.manual.asOf>a.at.asOf))
+ if(ahead.length)para(body,'Recorded on a later date than the ledger’s last statement, so counted in the '+(s.baseline?s.baseline.label+' baseline':'baseline')+' and not in the figures above: '+ahead.map(a=>a.name+' '+money(a.manual.balance)+' at '+a.manual.asOf).join(' · '),'hint')
  if(s.liabilities.length)para(body,'Recorded liabilities: '+s.liabilities.map(l=>l.name+' '+money(l.owed)).join(' · '),'hint')
  const pick=clear($('bal-account'))
  for(const a of s.accounts){const o=make('option','',a.name+' · '+a.key);o.value=a.key;pick.append(o)}
@@ -871,7 +1100,7 @@ function authoriseNode(provider,connected){
 }
 function renderMailboxes(){
  const body=clear($('mailbox-body')),s=state
- if(!s.mailboxes.length){para(body,'No inbox is connected yet. Press Connect Gmail or Connect Outlook / Hotmail / Live above: the inbox is registered here and the n8n screen opens for your one-time read-only sign-in.','hint');return}
+ if(!s.mailboxes.length){para(body,'No inbox is connected yet. Press Connect Gmail or Connect Outlook / Hotmail / Live above: the inbox is registered here and the n8n screen opens for your one-time read-only sign-in — nothing is read from your mail until you finish that consent. Once you have, the first Scan now reads the last 24 months of attachments and the daily 06:00 UK run takes over; attachments only, and nothing in your mail is moved, flagged, sent or deleted.','hint');return}
  const total=k=>s.mailboxes.reduce((t,m)=>t+((m.totals&&m.totals[k])||0),0)
  const grid=make('div','tiles');body.append(grid)
  const connected=s.mailboxes.filter(m=>m.status==='connected').length

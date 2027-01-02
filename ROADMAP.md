@@ -164,3 +164,40 @@ Acceptance criteria:
 
 Open: B-11 (stated net worth for Sep–Dec 2026), B-12 and B-08 (autumn statement coverage), B-13 (categorisation and budget lines), device parity on the private origin, and the Android Chrome multi-file upload run.
 
+## O-26 · January 2027 owner directives — DONE (v0.23.0, 2027-01-02)
+
+Objective (owner directives, January 2027): read the ledger as a position at a date, read the Farnborough
+Budget sheet as a plan, project income and saving from the figures the owner has actually stated, keep
+exceptional spending apart, and replace the paragraph of gaps on the Overview with a checklist of what
+still cannot be stated and what would close it. As built: `CHANGELOG.md` v0.23.0, `ARCHITECTURE.md` §8.4,
+`TASKS.md` §10 O-26.
+
+Acceptance criteria:
+1. The card balance the owner recorded by hand is a dated liability at the baseline date, visible in the
+   accounts table with the date it was recorded, and never presented as a statement.
+2. The budget sheet is read as a plan — daily and monthly allocations, shared bills, caps each carrying the
+   date it takes effect and the label it was set under, plan totals and the gap against income before and
+   after saving — and a category with no line in the sheet is named as having no cap, never given a zero
+   limit.
+3. The month's opening baseline states assets, amount owed and net worth with a status of `reconciled`
+   only when every account is stated on that date, otherwise `partial` with each account's uncovered days;
+   the owner's own net-worth sheet is quoted beside it and any difference is named `unreconciled`.
+4. Income is projected on the annual figure the owner directed with the sheet's own stated income beside
+   it and the difference named; saving is projected two ways and the two are never blended; a wedding or
+   honeymoon is held apart with no amount invented for it.
+5. Exceptional and one-off months are separated from the ordinary run rate, with the share of the window
+   they account for.
+6. The Overview carries an **action centre** checklist (`#ov-actions`) in place of `#ov-gaps`, with the
+   baseline and projection cards beside it; every open line names the smallest action that would close it
+   and no open gap is ever ticked.
+7. The page's network boundary is unchanged: one `connect-src` origin, bearer session plus `x-pf-csrf`, no
+   key or credential in `docs/`, and no owner balance, cap or statement figure restated in any tracked
+   file. Both suites green; the function redeployed and the live `/api/state` carrying `plan`, `baseline`
+   and `projections`.
+
+Open: B-09 — the owner's one-time Gmail / Outlook consent, which no code can take. Evidence: public
+`npm test` PASS (the three containers asserted present, `#ov-gaps` asserted gone); private `npm test`
+exit 0 including `tests/o26.test.cjs`; a read-only live `/api/state` read confirming the three new payload
+blocks and the cap dates; an offline probe of the published page against that payload rendered every new
+block with `ERRORS: none`.
+
