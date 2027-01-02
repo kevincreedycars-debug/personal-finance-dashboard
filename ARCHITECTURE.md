@@ -308,4 +308,22 @@ shows it ACTIVE at **version 28** — and the whole path was probed against the 
 (33 checks, `ALL OK`, exit 0) with the ledger byte-identical before and after; record in private
 `HANDOVER.md` §0.11.1 and `DEPLOY.md` §10.8. From that date **no synthetic financial row is written to
 the live ledger**: live verification is read-only and the write paths are proven on an isolated or
-disposable database (`TASKS.md` O-27).
+disposable database.
+
+**Where the write path is proven (2027-01-02, `TASKS.md` O-27 DONE).** Private
+`tests/write-path.test.cjs` runs the hosted handler (`createHosted`, the real mailer, memory storage
+and collection token over a loopback server) against a **disposable PostgreSQL** — PGlite in process,
+all eleven hosted migrations applied by `db/pg.mjs` — and asserts, through the routes, the
+PostgreSQL rows and both integrity views: `/api/intake/check` writing nothing and `/api/intake/confirm`
+writing exactly once; a `pdf/2` statement's own balance walk; a batch of several files planned **in
+the upload's own order**; an overlapping export trimmed; two consecutive weeks in one upload; a
+duplicate skipped; a corrected export refused into a review item; and the collection API's
+`Already in the ledger: …` review reason. It writes 9 statements and 18 rows into the disposable
+database and nothing anywhere else, and it is the reason the live ledger stays read-only. That suite
+also found and fixed the batch defect it pins: `server/intake.mjs` `planIntake` read every file of an
+upload against the ledger as it stood **before** the request, so a second week of the same account in
+one upload was refused and an already-covered file was not recognised. Files are now read in order
+and each accepted statement is folded into the in-memory ledger the next one is read against
+(`chainAccepted`). The deployed function `pf` is ACTIVE at **version 29** (2027-01-02 11:56:36 UTC)
+with that fix, and a read-only live `/api/intake/check` of three synthetic files confirmed it against
+the owner's ledger without writing a row (private `HANDOVER.md` §0.12, `DEPLOY.md` §10.9).

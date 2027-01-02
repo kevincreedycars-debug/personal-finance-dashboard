@@ -2,6 +2,63 @@
 
 Format: version, date, source archive or change set, then Added / Changed / Fixed / Verified.
 Money and dates always refer to synthetic demo data unless a milestone states otherwise.
+## v0.22.1 · 2027-01-02 · The statement write path proven on a disposable PostgreSQL (O-27)
+
+The 2027-01-01 rule keeps the owner's live ledger read-only for verification, so the write paths had
+to be proven somewhere else. They are now proven against a real PostgreSQL — disposable, in process,
+never the live project — through the hosted function itself.
+
+Fixed:
+- **`server/intake.mjs` `planIntake` read a whole upload against the ledger as it stood before the
+  request.** Every file was read with `readItem` and all candidates were judged in one
+  `E.planImport` call, so an earlier file's acceptance never reached the ledger the next file of the
+  same upload was read against. Two consequences, both found while building this version's suite: two
+  consecutive weeks of one account uploaded together were refused (`week_gap`, or a statement that did
+  not open where the chain had closed), and a file lying inside a period an earlier file of the same
+  upload had accepted was not recognised as already covered. `planIntake` now walks the files in the
+  order they were chosen and folds each accepted statement into the in-memory ledger the next one is
+  read against (`chainAccepted`: digests, statement key, account state, row keys, fingerprints, and the
+  coverage entry with `pending: true` so the summary still reports the account as not yet registered).
+  `E.planImport` is unchanged. (`TASKS.md` F-66.)
+
+Added:
+- **Private `tests/write-path.test.cjs` (route-level, off the live ledger).** The hosted handler —
+  `createHosted` with the real mailer, memory storage and collection token over a loopback server —
+  against a **disposable PostgreSQL** (PGlite in process) with all eleven hosted migrations applied by
+  `db/pg.mjs`, signed in through `/api/code` and `/api/session` like the page. 32 requests, every
+  fixture synthetic and written inside the file. Section 0 proves the planning rule on its own
+  (`duplicate_fingerprint`); §1 that `/api/intake/check` writes nothing and `/api/intake/confirm`
+  writes one statement · 2 rows · 1 account (`cash 293886`, `integrity true`); §2 a `pdf/2` statement
+  read out of printed x positions, a closing balance that disagrees with the walk refused `400`, the
+  next period chained onto it, a gap refused `['rejected','week_gap']`; §3 one upload of three files
+  planned **in order**, the third `skip`/`already_covered`; §4 an export that straddles the chain
+  trimmed to its new days (`2026-08-29→30`, overlap `{rows:3, from:'2026-08-26', to:'2026-08-28'}`)
+  with the account opening where the chain closed; §5 two consecutive weeks in one upload chained
+  `226246→223000→221180` with `statement_chain_check` returning no violations; §6 a duplicate file
+  skipped and writing nothing, and a corrected export of the same statement key opening a
+  `corrected_export` review item with no row or balance change; §7 the collection API — `401` with no
+  token and with the owner's session alone, `POST /api/mailbox` registering `gmail-main`, a statement
+  already in the ledger stored with `parseStatus: 'stored'`, `reconcileStatus: 'reconciled'` and
+  `reviewReason` matching `^Already in the ledger: …`, the same email twice reporting
+  `duplicate: true, stored: false`; §8 the final state — accounts `Amex/Platinum −5794`,
+  `Halifax/Acct-5678 220860`, `Hill/Saver 89440`, `cash` = `220860 + 89440 − 5794`, `integrity true`,
+  counts `9/18/3`, 1 review, 2 documents, both PostgreSQL integrity views empty, and the log free of
+  the sign-in code, every description and every amount. In `npm test` and available alone as
+  `npm run test:write-path`; prints `SKIP` without `@electric-sql/pglite` installed, exactly like the
+  existing hosted suite. Private `npm test` exit 0, 21 suites.
+
+Verified:
+- **Function `pf` redeployed ACTIVE at version 29** (`2027-01-02 11:56:36` UTC) carrying the batch fix;
+  no secret, migration, function secret or Supabase Auth setting changed (the owner's password and
+  username were untouched).
+- **Live and read-only, against the owner's own ledger:** a three-file `/api/intake/check` for an
+  unregistered synthetic account — week 1 accepted at the declared opening `25000` and closing
+  `33766`, week 2 accepted and opening at `33766`, periods `2027-01-25→27` then `2027-01-28→31`, the
+  third file (week 1 again) `skip`/`duplicate_file` — with the `/api/backup` fingerprint and
+  `/api/state` counts byte-identical before and after: `ALL OK · 7 live read-only checks`, exit 0. No
+  route that writes a financial row was called. Record: private `HANDOVER.md` §0.12, `DEPLOY.md` §10.9;
+  the test is described in `ARCHITECTURE.md`.
+- **Next:** `TASKS.md` O-26 — the remaining January 2027 directive items.
 ## v0.22.0 · 2027-01-01 · Any financial document uploaded from the dashboard (PDF, CSV, XLS, XLSX, TXT)
 
 Owner directive (January 2027): the CSV-only upload must take any financial document, work from a
